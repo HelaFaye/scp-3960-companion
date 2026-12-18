@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-root="$(cd -- "$(dirname -- "\${BASH_SOURCE[0]}")/.." && pwd)"
+root="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)"
 bash -n "$root/scripts/check-vexrock-platform.sh"
 bash -n "$root/scripts/install-vexrock-user-service.sh"
-log_path="\${TMPDIR:-/tmp}/scp3960-platform-check.$$.log"
+log_path="${TMPDIR:-/tmp}/scp3960-platform-check.$$.log"
 trap 'rm -f -- "$log_path"' EXIT
 bash "$root/scripts/check-vexrock-platform.sh" >"$log_path"
 

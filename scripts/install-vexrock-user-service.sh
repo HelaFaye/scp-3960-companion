@@ -2,7 +2,7 @@
 # Install the Python controller and a systemd *user* service; never runs as root.
 set -euo pipefail
 
-repo_root="$(cd -- "$(dirname -- "\${BASH_SOURCE[0]}")/.." && pwd)"
+repo_root="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)"
 architecture="$(uname -m)"
 if [[ "$architecture" != "aarch64" && "$architecture" != "arm64" ]]; then
   printf 'ERROR: expected an AArch64 host, found %s.\n' "$architecture" >&2
