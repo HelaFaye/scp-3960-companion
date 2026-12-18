@@ -291,7 +291,7 @@ Tasks:
 | 9 | Multi-instance and optional LLM/TTS | P3 | 8 | Measured scaling/optional intelligence |
 | 10 | Release and maintenance | P3 | Relevant preceding gates | Reproducible, attributed package |
 
-Phases 2 and 3 can proceed in parallel after Phase 1's CI baseline exists. Do not skip a gate because a later component appears to work in a synthetic test.
+Controller hardening (Phase 1) and Blender verification (Phase 2) can proceed in parallel once Phase 0 CI is green. Rig/FBX work (Phase 3) depends on the Blender model review. Do not skip a gate because a later component appears to work in a synthetic test.
 
 ## 6. Immediate next actions
 
