@@ -58,7 +58,7 @@ class UnityImportContractTests(unittest.TestCase):
 
     def test_explicit_humanoid_mapping_matches_blender_armature(self) -> None:
         pairs = re.findall(
-            r'new BoneMapping\(HumanBodyBones\.(\w+), "([^"]+)"\)',
+            r'new BoneMapping\\(HumanBodyBones\\.(\\w+), "([^"]+)"\\)',
             self.unity_source,
         )
         mapping = dict(pairs)
@@ -74,7 +74,7 @@ class UnityImportContractTests(unittest.TestCase):
 
     def test_secondary_bones_are_preserved_but_not_mapped_to_humanoid(self) -> None:
         match = re.search(
-            r"RequiredSecondaryBones\s*=\s*\{(.*?)\};",
+            r"RequiredSecondaryBones\\s*=\\s*\\{(.*?)\\};",
             self.unity_source,
             re.DOTALL,
         )
@@ -130,8 +130,8 @@ class UnityImportContractTests(unittest.TestCase):
         )
         self.assertRegex(
             report_builder,
-            r"if\s*\(animator\s*==\s*null\)\s*"
-            r"\{[^}]*instance\.AddComponent<Animator>\(\)",
+            r"if\\s*\\(animator\\s*==\\s*null\\)\\s*"
+            r"\\{[^}]*instance\\.AddComponent<Animator>\\(\\)",
         )
         self.assertIn("report.animatorComponentAddedForValidation = true;", report_builder)
         self.assertIn("animator.enabled = true;", report_builder)
@@ -174,10 +174,24 @@ class UnityImportContractTests(unittest.TestCase):
                 / "SCP3960UnityImport.EditorTests.asmdef"
             ).read_text(encoding="utf-8")
         )
+        editor_test_source = (
+            ROOT
+            / "unity-ci-project"
+            / "Assets"
+            / "Tests"
+            / "Editor"
+            / "SCP3960UnityImportEditorTests.cs"
+        ).read_text(encoding="utf-8")
         self.assertIn("m_EditorVersion: 2022.3.22f1", project_version.read_text(encoding="utf-8"))
         self.assertEqual(manifest["dependencies"]["com.unity.test-framework"], "1.1.33")
         self.assertIn("TestAssemblies", assembly["optionalUnityReferences"])
         self.assertIn("Editor", assembly["includePlatforms"])
+        self.assertIn(
+            'Path.Combine(Application.dataPath, "SCP3960", "scp-3960.fbx")',
+            editor_test_source,
+        )
+        self.assertIn("Path.GetDirectoryName(Application.dataPath)", editor_test_source)
+        self.assertIn('Path.Combine(projectRoot, "Library", "SCP3960")', editor_test_source)
 
     def test_workflow_has_secret_gated_actual_unity_editor_import_job(self) -> None:
         workflow = (ROOT / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8")
