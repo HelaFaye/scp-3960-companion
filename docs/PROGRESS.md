@@ -71,9 +71,9 @@
 
 ## Blender structural acceptance reporter — 2026-12-18
 
-- Added \`blender/validate_scp_3960.py\`. It is intended to run in the same Blender process after the procedural builder and records evaluated world-space bounds after modifiers, target height tolerance, required bone presence, body/cape Armature modifiers and vertex weights, actual cape chain bone influences, Chest bone parent, and hatch rotations at frames 1/20/40.
-- The reporter writes JSON and optionally a \`.blend\` to explicit paths; existing outputs are protected unless \`--force\` is passed. Failed checks return a nonzero status while preserving outputs for diagnosis.
-- Added \`docs/blender-validation.md\` with a Blender 4.5 LTS background/factory-startup command. This is important because the builder calls \`read_factory_settings(use_empty=True)\` and resets the current file. Do not run the builder in an existing user project.
-- Updated the root \`AGENTS.md\`, README, avatar setup checklist, and existing CI syntax step to include the reporter. GitHub Actions only syntax-checks the two Blender Python files; it does not execute Blender.
-- The current task environment has no Blender executable, Unity Editor, C# compiler, \`.blend\` file, or complete VCC project. No geometry report, Unity compile, or runtime test has been produced.
+- Added `blender/validate_scp_3960.py`. It is intended to run in the same Blender process after the procedural builder and records evaluated world-space bounds after modifiers, target height tolerance, required bone presence, body/cape Armature modifiers and vertex weights, actual cape chain bone influences, Chest bone parent, and hatch rotations at frames 1/20/40.
+- The reporter writes JSON and optionally a `.blend` to explicit paths; existing outputs are protected unless `--force` is passed. Failed checks return a nonzero status while preserving outputs for diagnosis.
+- Added `docs/blender-validation.md` with a Blender 4.5 LTS background/factory-startup command. This is important because the builder calls `read_factory_settings(use_empty=True)` and resets the current file. Do not run the builder in an existing user project.
+- Updated the root `AGENTS.md`, README, avatar setup checklist, and existing CI syntax step to include the reporter. GitHub Actions only syntax-checks the two Blender Python files; it does not execute Blender.
+- The current task environment has no Blender executable, Unity Editor, C# compiler, `.blend` file, or complete VCC project. No geometry report, Unity compile, or runtime test has been produced.
 - The repository is public because the owner deliberately changed it to public to restore GitHub-hosted Actions runner availability. This is a current owner-configured setting, not an unaddressed privacy defect.
