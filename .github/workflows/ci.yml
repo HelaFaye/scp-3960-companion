@@ -31,8 +31,8 @@ jobs:
         run: scp3960-probe --help
       - name: Compile Python sources
         run: python -m compileall -q src tests
-      - name: Compile Blender script (syntax only)
-        run: python -m py_compile blender/scp_3960_builder.py
+      - name: Compile Blender scripts (syntax only)
+        run: python -m py_compile blender/scp_3960_builder.py blender/validate_scp_3960.py
       - name: Check deployment scripts
         run: |
           bash -n scripts/check-vexrock-platform.sh
