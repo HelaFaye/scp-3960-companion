@@ -4,11 +4,16 @@ This is an integration checklist, not a generated Unity project. It assumes the 
 
 ## 1. Export and import
 
-1. In Blender, select the armature and all of its child objects (including SCP_3960_Mesh, Cape, and Chest_Hatch_Door), then export FBX with **Selected Objects**, **Apply Transform**, **Apply Scalings: FBX All**, and **Add Leaf Bones** disabled.
-2. Export at scale 1.00. Keep the scene unit system metric. The target assembled height is 0.310 m; measure the evaluated armature/mesh bounds after modifiers before export.
-3. In Unity, set the model's Rig **Animation Type** to **Humanoid**. Open **Configure** and inspect every mapped bone. The source armature's cape and hood-tip bones should remain unmapped.
-4. Confirm a valid humanoid T-pose in the Avatar Definition workflow. The generated pose is an A-pose; correct it in Unity if the humanoid checker requires it.
-5. Set the VRC Avatar Descriptor View Position to (0.0, 0.270, -0.028) only after confirming the imported axis orientation and actual head position. Blender is Z-up; Unity is Y-up.
+1. Prefer the FBX produced by the successful Blender 4.5.18 / 5.2.5 CI artifact. For a manual export, select the armature and intended child objects (SCP_3960_Mesh, Cape, Chest_Hatch_Door), then export with **Selected Objects**, **Apply Transform**, **Apply Scalings: FBX All**, and **Add Leaf Bones** disabled.
+2. Export at scale 1.00 with metric scene units. Blender CI measures 0.309973 m; Unity must independently report 0.310 m ±0.002 m after import.
+3. Copy the FBX under the Unity project's `Assets/` directory. Select it in the Project window and run **SCP-3960 → Prepare Selected FBX Humanoid Mapping**. This applies an explicit 19-bone mapping for Hips, Spine, Chest, Neck, Head, left/right shoulder-arm-hand, and left/right upper-leg-lower-leg-foot bones. Chest_Hatch, Cape_01–03, and Hood_Tip remain auxiliary transforms.
+4. After reimport, run **SCP-3960 → Validate Selected FBX Import**. Review its JSON report under `Library/SCP3960/`: Avatar validity, mapped Mecanim transforms, Unity-required Humanoid bones, scale, T-pose arm alignment, mesh nodes, materials, and hatch animation.
+5. Open the FBX Rig **Configure** view and inspect the Humanoid mapping and T-pose manually. The Blender rest pose is level-arm aligned, but Unity's Avatar Definition must independently pass.
+6. Set the VRC Avatar Descriptor View Position to (0.0, 0.270, -0.028) only after confirming imported axis orientation and actual head position. Blender is Z-up; Unity is Y-up.
+
+The importer helper uses Unity 2022.3 ModelImporter / HumanDescription APIs. It preserves the full transform skeleton rather than optimizing out cape and hatch bones. See the [ModelImporter humanDescription](https://docs.unity3d.com/2022.3/Documentation/ScriptReference/ModelImporter-humanDescription.html), [HumanTrait.BoneName](https://docs.unity3d.com/2022.3/Documentation/ScriptReference/HumanTrait.BoneName.html), [HumanTrait.RequiredBone](https://docs.unity3d.com/2022.3/Documentation/ScriptReference/HumanTrait.RequiredBone.html), and [Animator.GetBoneTransform](https://docs.unity3d.com/2022.3/Documentation/ScriptReference/Animator.GetBoneTransform.html) APIs. VRChat's [supported Unity version](https://creators.vrchat.com/sdk/upgrade/current-unity-version/) remains 2022.3.22f1; SDK [3.10.7](https://creators.vrchat.com/releases/release-3-10-7/) explicitly remains on Unity 2022.3 and warns against upgrading to Unity 6.
+
+This report is a preflight, not a replacement for the Configure Avatar view, material appearance review, VRC Avatar Descriptor setup, or SDK Build & Test. The C# tools have not yet been compiled or executed in the pinned VCC project.
 
 ## 2. PhysBones
 
