@@ -186,8 +186,9 @@ class UnityImportContractTests(unittest.TestCase):
         self.assertEqual(manifest["dependencies"]["com.unity.test-framework"], "1.1.33")
         self.assertIn("TestAssemblies", assembly["optionalUnityReferences"])
         self.assertIn("Editor", assembly["includePlatforms"])
+        self.assertIn("Path.Combine(", editor_test_source)
         self.assertIn(
-            'Path.Combine(Application.dataPath, "SCP3960", "scp-3960.fbx")',
+            'Application.dataPath, "SCP3960", "scp-3960.fbx");',
             editor_test_source,
         )
         self.assertIn("Path.GetDirectoryName(Application.dataPath)", editor_test_source)
