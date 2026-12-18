@@ -9,16 +9,16 @@ This guide validates the avatar-to-controller parameter path before any movement
 3. Assign an editable custom FX Animator Controller in the Avatar Descriptor. The setup tool deliberately refuses to modify a package/default FX controller and will not replace one.
 4. Copy unity/Assets/Editor/SCP3960HeartbeatSetup.cs into the Unity project's Assets/Editor directory.
 5. Select the avatar root (or one of its children) and run **SCP-3960 → Configure Controller Heartbeat**.
-6. Inspect the generated FX layer named SCP-3960 Controller Heartbeat (generated). It has two states whose entry behaviors set ControllerHeartbeat to false and true, respectively; each state has a 0.5-second clock clip and timed transition.
+6. Inspect the generated FX layer named SCP-3960 Controller Heartbeat (generated). It has two states whose entry behaviors set ControllerHeartbeat to false and true, respectively; each state has a 0.5-second clock clip and timed transition. VRChat documents state behaviors as running on the first frame entering a state and recommends at least 0.02 seconds across the state and adjacent transitions; this loop uses 0.5-second states.
 7. Confirm ControllerHeartbeat exists as a Bool in the FX Animator and the avatar's Expression Parameters asset. The generator marks it unsaved and not network-synced; it is local controller telemetry, not a player-facing expression control.
-8. Inspect the avatar hierarchy for the empty __SCP3960_HeartbeatClock marker. Its tiny animation movement is only a timing curve, not a visible character motion.
+8. Inspect the avatar hierarchy for the empty __SCP3960_HeartbeatClock marker under the avatar Animator. It is moved by a 1 mm timing curve; it is not visible character motion.
 
-The script is additive and namespaced. It preserves other FX layers, states, and parameters. Run it again to refresh its generated states/clips; do not rename its generated layer or states unless you also update the generator.
+The script is additive and namespaced. It preserves other FX layers, states, and parameters. It creates a reserved SCP3960_Generated folder beside the assigned FX controller and does not overwrite unrelated clips/assets that happen to have matching filenames. An existing heartbeat marker that is not an empty generated object is treated as a conflict and left untouched. Run the helper again to refresh its own states/clips; do not rename its generated layer/states or move the generated clips without updating the tool.
 
 VRChat's Avatar Parameter Driver applies parameter operations on state entry. The generated two-state Animator loop uses that behavior to alternate a Bool. The avatar parameter OSC interface sends output values as they change, so a static Bool is not a heartbeat.
 
 References:
-- VRChat [State Behaviors / Avatar Parameter Driver](https://creators.vrchat.com/avatars/state-behaviors/)
+- VRChat [State Behaviors / Avatar Parameter Driver](https://creators.vrchat.com/avatars/state-behaviors/) (state-entry execution and minimum-duration guidance)
 - VRChat [Animator Parameters](https://creators.vrchat.com/avatars/animator-parameters/)
 - VRChat [OSC Avatar Parameters](https://docs.vrchat.com/docs/osc-avatar-parameters)
 - VRChat [Current Unity Version](https://creators.vrchat.com/sdk/upgrade/current-unity-version/)
@@ -26,7 +26,9 @@ References:
 
 ## 2. Build & Test and check OSC output settings
 
-Use one official, unmodified client and a controlled/private environment. Confirm the avatar's OSC output config includes these six messages under /avatar/parameters/:
+Use one official, unmodified client and a controlled/private environment. For the first local check, use Unity's VRChat SDK **Build & Test** flow. Build & Test supports OSC, but VRChat does not persist generated OSC config files to disk for Build & Test avatars. When no per-avatar OSC config exists, VRChat generates a default config; this is sufficient to check the six default parameter output addresses/types. A published avatar uses a per-avatar local OSC config if one exists, and that is the path to validate persistent custom output settings. Do not upload publicly for this test; use a private test avatar/account as appropriate. See the [official OSC config documentation](https://docs.vrchat.com/docs/osc-avatar-parameters).
+
+Confirm the avatar's OSC output config includes these six messages under /avatar/parameters/:
 
 | Parameter | Expected OSC type |
 |---|---|
