@@ -138,3 +138,12 @@
 - Updated `docs/avatar-setup.md` and `unity/README.md` with the selected-FBX prepare/validate workflow and current Unity/SDK pins. Updated AGENTS.md, PLAN.md, and README.md to preserve qualification boundaries.
 - Added `tests/test_unity_import_contract.py`. The existing Python matrix will execute source-level mapping/contract checks; these verify that the C# mapping agrees with the Blender bone/material naming contract. They are **not** a C# compile or Unity execution.
 - No full Unity/VCC project, Unity Editor binary, license configuration, or SDK package cache is present in this repository environment. The C# source has not been compiled or executed; no Unity Humanoid Avatar has been generated or validated yet. Phase 4 remains open until the tools are copied into an actual Unity 2022.3.22f1 / VRChat SDK 3.10.7 project and the selected FBX is imported there.
+
+
+### Unity importer source-contract CI result
+
+- Exact PR-head workflow [50235124512](https://github.com/HelaFaye/scp-3960-companion/actions/runs/50235124512) attempt 2 and push workflow [50235118395](https://github.com/HelaFaye/scp-3960-companion/actions/runs/50235118395) both completed successfully on `6c1c556b27002e52f9fdf0e89287bf211f0d231c`.
+- Python 3.10, 3.11, 3.12, and 3.13 each passed the full 33-test suite. The five new `UnityImportContractTests` passed in every matrix job: exact 19-bone mapping, auxiliary-bone preservation, importer settings/confirmation, read-only validation contract, and material-name agreement with Blender.
+- Blender 4.5.18 and Blender 5.2.5 each completed the procedural build, 18/18 structural/pose checks, 11/11 FBX re-import checks, and six CPU renders.
+- The PR's initial attempt received HTTP 403 from the external Blender 5.2.5 archive host before the Blender process started; only that failed job was rerun. PR attempt 2 passed. The push run passed on its first attempt.
+- These checks validate the Python/Blender pipeline and the Unity tool's source-level contract only. They do not compile the C# Editor script or execute Unity's ModelImporter, AvatarBuilder, Avatar Definition, or VRChat SDK. Those remain Phase 4's first real-project acceptance gate.
