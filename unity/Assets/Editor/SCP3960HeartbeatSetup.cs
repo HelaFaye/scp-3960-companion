@@ -91,6 +91,10 @@ namespace SCP3960.EditorTools
             }
 
             string controllerDirectory = Path.GetDirectoryName(controllerPath);
+            if (controllerDirectory != null)
+            {
+                controllerDirectory = controllerDirectory.Replace('\\', '/');
+            }
             if (string.IsNullOrEmpty(controllerDirectory))
             {
                 Fail("Could not determine the FX controller's asset directory.");
@@ -430,14 +434,15 @@ namespace SCP3960.EditorTools
             AnimatorState to,
             Action<bool, string> check)
         {
-            AnimatorStateTransition[] matches = from.transitions
+            AnimatorStateTransition[] outgoing = from.transitions;
+            AnimatorStateTransition[] matches = outgoing
                 .Where(transition => transition.destinationState == to)
                 .ToArray();
 
             check(
-                matches.Length == 1,
-                from.name + " has exactly one transition to " + to.name + ".");
-            if (matches.Length != 1)
+                outgoing.Length == 1 && matches.Length == 1,
+                from.name + " has only one outgoing transition, to " + to.name + ".");
+            if (outgoing.Length != 1 || matches.Length != 1)
             {
                 return;
             }
@@ -447,8 +452,9 @@ namespace SCP3960.EditorTools
                 transition.hasExitTime &&
                 Mathf.Abs(transition.exitTime - 1.0f) < 0.001f &&
                 transition.hasFixedDuration &&
-                Mathf.Abs(transition.duration) < 0.001f,
-                from.name + " -> " + to.name + " is a zero-blend exit-time transition.");
+                Mathf.Abs(transition.duration) < 0.001f &&
+                transition.conditions.Length == 0,
+                from.name + " -> " + to.name + " is an unconditional zero-blend exit-time transition.");
         }
 
         private static void CheckClockClip(
@@ -673,6 +679,7 @@ namespace SCP3960.EditorTools
 
         private static string EnsureGeneratedFolder(string parentDirectory)
         {
+            parentDirectory = parentDirectory.Replace('\\', '/');
             string path = parentDirectory.TrimEnd('/') + "/" + GeneratedFolderName;
             if (AssetDatabase.IsValidFolder(path))
             {
