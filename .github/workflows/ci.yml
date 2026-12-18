@@ -25,8 +25,12 @@ jobs:
           python -m json.tool config/vexrock.example.json > /dev/null
       - name: Run tests
         run: python -m unittest discover -s tests -v
-      - name: Check CLI dry run
+      - name: Check controller dry run
         run: scp3960 --config config/example.json --dry-run
+      - name: Check OSC probe CLI
+        run: scp3960-probe --help
+      - name: Compile Python sources
+        run: python -m compileall -q src tests
       - name: Compile Blender script (syntax only)
         run: python -m py_compile blender/scp_3960_builder.py
       - name: Check deployment scripts
@@ -35,3 +39,5 @@ jobs:
           bash -n scripts/install-vexrock-user-service.sh
           bash -n tests/test-vexrock-deploy.sh
           bash tests/test-vexrock-deploy.sh
+      - name: Check patch whitespace
+        run: git diff --check
