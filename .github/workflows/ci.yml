@@ -120,12 +120,13 @@ jobs:
                       print(f"FAIL: {check['name']}: {check['detail']}")
               raise SystemExit(1)
           PY
+          blender_version="$(blender --version | head -n 1)"
+          checks_passed="$(python -c 'import json,sys; print(json.load(open(sys.argv[1]))["passed_checks"])' "${output_dir}/report.json")"
           {
             echo "## Blender 4.5 LTS acceptance"
             echo
-            echo "- Version: `$(blender --version | head -n 1)`"
-            echo "- Result: `PASS`"
-            echo "- Checks: `$(python -c 'import json,sys; print(json.load(open(sys.argv[1]))["passed_checks"])' "${output_dir}/report.json") passed"
+            printf '%s\n' "- Blender: ${blender_version}"
+            printf '%s\n' "- Structural checks: ${checks_passed} passed, 0 failed"
             echo
             echo "The generated Blender project and full JSON report are attached to this workflow run."
           } >> "${GITHUB_STEP_SUMMARY}"
