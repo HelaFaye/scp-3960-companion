@@ -226,6 +226,24 @@ def make_hood(material: bpy.types.Material) -> list[bpy.types.Object]:
         rings=16,
     )
     dome.scale = (1.0, 1.04, 1.0)
+
+    # The original full sphere enclosed the face and hid the eyes in every
+    # front view. Cut away the forward hemisphere to make a real open-front
+    # hood/cowl around the face void.
+    bm = bmesh.new()
+    bm.from_mesh(dome.data)
+    front_faces = [
+        face for face in bm.faces
+        if face.calc_center_median().y < -0.012
+    ]
+    bmesh.ops.delete(bm, geom=front_faces, context="FACES")
+    bm.to_mesh(dome.data)
+    bm.free()
+    solidify = dome.modifiers.new(name="Hood_Shell_Thickness", type="SOLIDIFY")
+    solidify.thickness = 0.0018
+    solidify.offset = -1.0
+    add_bevel(dome, width=0.0006, segments=2)
+
     point = make_cylinder(
         "Hood_Point",
         radius_bottom=0.027,
@@ -257,7 +275,7 @@ def make_cape(material: bpy.types.Material) -> bpy.types.Object:
         for column in range(columns):
             u = (column / (columns - 1)) * 2.0 - 1.0
             angle = u * (math.pi * 0.45)
-            fold = 0.0015 * math.cos(u * math.pi * 4.0) * t
+            fold = 0.0040 * math.cos(u * math.pi * 4.0) * t
             x = math.sin(angle) * width
             y = y_offset + math.cos(angle) * depth - depth * 0.35 + fold
             row_vertices.append(bm.verts.new((x, y, z)))
@@ -524,8 +542,8 @@ def build_character() -> None:
 
     body_parts: list[bpy.types.Object] = [
         make_sphere("Head_Core", 0.027, (0.0, -0.002, 0.270), void),
-        make_sphere("Eye_L", 0.0030, (0.0090, -0.0270, 0.270), eye, segments=12, rings=8),
-        make_sphere("Eye_R", 0.0030, (-0.0090, -0.0270, 0.270), eye, segments=12, rings=8),
+        make_sphere("Eye_L", 0.0030, (0.0090, -0.0300, 0.270), eye, segments=16, rings=10),
+        make_sphere("Eye_R", 0.0030, (-0.0090, -0.0300, 0.270), eye, segments=16, rings=10),
         *make_hood(fabric),
         make_cylinder("Neck_Rod", 0.008, 0.008, 0.018, (0.0, 0.0, 0.242), joint),
         *make_chest_shell(armor),

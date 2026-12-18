@@ -54,10 +54,12 @@ def add_camera(
     name: str,
     location: tuple[float, float, float],
     target: tuple[float, float, float],
+    *,
+    ortho_scale: float = 0.39,
 ) -> bpy.types.Object:
     data = bpy.data.cameras.new(name=name)
     data.type = "ORTHO"
-    data.ortho_scale = 0.39
+    data.ortho_scale = ortho_scale
     obj = bpy.data.objects.new(name, data)
     bpy.context.scene.collection.objects.link(obj)
     obj.location = location
@@ -132,9 +134,9 @@ def main() -> int:
     background.inputs["Color"].default_value = (0.018, 0.020, 0.026, 1.0)
     background.inputs["Strength"].default_value = 0.35
 
-    add_area_light("SCP3960_Preview_Key", (0.35, -0.50, 0.52), 42.0, 0.34)
-    add_area_light("SCP3960_Preview_Fill", (-0.42, -0.32, 0.28), 24.0, 0.40)
-    add_area_light("SCP3960_Preview_Rim", (0.0, 0.42, 0.48), 38.0, 0.30)
+    add_area_light("SCP3960_Preview_Key", (0.35, -0.50, 0.52), 12.0, 0.34)
+    add_area_light("SCP3960_Preview_Fill", (-0.42, -0.32, 0.28), 6.0, 0.40)
+    add_area_light("SCP3960_Preview_Rim", (0.0, 0.42, 0.48), 10.0, 0.30)
 
     neutral_pose = {
         bone.name: bone.matrix_basis.copy()
@@ -146,6 +148,7 @@ def main() -> int:
         ("side-neutral.png", (0.90, 0.0, 0.18), (0.0, 0.0, 0.155), 1, None),
         ("three-quarter-neutral.png", (0.66, -0.74, 0.20), (0.0, 0.0, 0.155), 1, None),
         ("front-hatch-open.png", (0.0, -0.90, 0.18), (0.0, 0.0, 0.155), 20, None),
+        ("head-closeup-front.png", (0.0, -0.50, 0.277), (0.0, 0.0, 0.277), 1, None),
         (
             "three-quarter-articulated.png",
             (0.66, -0.74, 0.20),
@@ -163,10 +166,12 @@ def main() -> int:
     renders = []
     try:
         for filename, location, target, frame, pose in views:
+            closeup = filename == "head-closeup-front.png"
             camera = add_camera(
                 "SCP3960_Camera_" + filename.replace(".png", "").replace("-", "_"),
                 location,
                 target,
+                ortho_scale=0.115 if closeup else 0.39,
             )
             renders.append(
                 render_view(
@@ -185,6 +190,38 @@ def main() -> int:
         scene.frame_set(original_frame)
         bpy.context.view_layer.update()
 
+    body = bpy.data.objects.get("SCP_3960_Mesh")
+    material_slots = []
+    material_usage: dict[str, int] = {}
+    if body is not None:
+        material_names = {
+            index: (slot.material.name if slot.material else None)
+            for index, slot in enumerate(body.material_slots)
+        }
+        for polygon in body.data.polygons:
+            name = material_names.get(polygon.material_index)
+            if name is not None:
+                material_usage[name] = material_usage.get(name, 0) + 1
+        for index, slot in enumerate(body.material_slots):
+            material = slot.material
+            shader = (
+                material.node_tree.nodes.get("Principled BSDF")
+                if material and material.use_nodes and material.node_tree
+                else None
+            )
+            material_slots.append({
+                "index": index,
+                "name": material.name if material else None,
+                "polygon_count": material_usage.get(material.name, 0) if material else 0,
+                "diffuse_color": list(material.diffuse_color) if material else None,
+                "principled_base_color": list(shader.inputs["Base Color"].default_value)
+                    if shader and "Base Color" in shader.inputs else None,
+                "metallic": float(shader.inputs["Metallic"].default_value)
+                    if shader and "Metallic" in shader.inputs else None,
+                "roughness": float(shader.inputs["Roughness"].default_value)
+                    if shader and "Roughness" in shader.inputs else None,
+            })
+
     report = {
         "blender_version": bpy.app.version_string,
         "source_blend": str(blend_path),
@@ -192,6 +229,8 @@ def main() -> int:
         "device": scene.cycles.device,
         "resolution": [scene.render.resolution_x, scene.render.resolution_y],
         "samples": scene.cycles.samples,
+        "body_material_slots": material_slots,
+        "body_material_polygon_usage": material_usage,
         "renders": renders,
         "result": "PASS" if len(renders) == len(views) else "FAIL",
     }

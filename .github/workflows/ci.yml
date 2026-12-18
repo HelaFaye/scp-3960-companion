@@ -155,7 +155,7 @@ jobs:
 
           report = json.loads(pathlib.Path(sys.argv[1]).read_text(encoding="utf-8"))
           print(f"Preview rendering: {report['result']} ({len(report['renders'])} images)")
-          if report["result"] != "PASS" or len(report["renders"]) != 5:
+          if report["result"] != "PASS" or len(report["renders"]) != 6:
               raise SystemExit(1)
           PY
           blender_version="$(blender --version | head -n 1)"
@@ -167,7 +167,7 @@ jobs:
             printf '%s\n' "- Blender: ${blender_version}"
             printf '%s\n' "- Source-scene structural checks: ${checks_passed} passed"
             printf '%s\n' "- FBX re-import checks: ${fbx_checks_passed} passed"
-            printf '%s\n' "- Visual QA renders: 5 CPU-rendered PNG previews"
+            printf '%s\n' "- Visual QA renders: 6 CPU-rendered PNG previews, including a face close-up"
             echo
             echo "The generated Blender project, FBX, structural reports, visual previews, and logs are attached to this workflow run."
           } >> "${GITHUB_STEP_SUMMARY}"
