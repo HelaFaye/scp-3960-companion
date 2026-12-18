@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import json
 import re
 import unittest
 from pathlib import Path
@@ -144,6 +145,48 @@ class UnityImportContractTests(unittest.TestCase):
             report_builder.index("instance.AddComponent<Animator>()"),
             report_builder.index("animator.avatar = avatar;"),
         )
+
+    def test_noninteractive_import_and_json_api_are_available_for_unity_ci(self) -> None:
+        self.assertIn("public static bool TryPrepareFbxImport(", self.unity_source)
+        self.assertIn("public static string ValidateFbxImportJson(", self.unity_source)
+        prepare = self.unity_source.split(
+            "public static bool TryPrepareFbxImport", 1
+        )[1].split('[MenuItem("SCP-3960/Validate Selected FBX Import")]', 1)[0]
+        self.assertIn('assetPath.StartsWith("Assets/"', prepare)
+        self.assertIn("importer.SaveAndReimport()", prepare)
+        self.assertNotIn("EditorUtility.DisplayDialog", prepare)
+        self.assertIn("JsonUtility.ToJson(BuildReport(assetPath), true)", self.unity_source)
+
+    def test_unity_ci_project_is_pinned_and_uses_editmode_test_assembly(self) -> None:
+        project_version = (ROOT / "unity-ci-project" / "ProjectSettings" / "ProjectVersion.txt")
+        manifest = json.loads(
+            (ROOT / "unity-ci-project" / "Packages" / "manifest.json").read_text(
+                encoding="utf-8"
+            )
+        )
+        assembly = json.loads(
+            (
+                ROOT
+                / "unity-ci-project"
+                / "Assets"
+                / "Tests"
+                / "Editor"
+                / "SCP3960UnityImport.EditorTests.asmdef"
+            ).read_text(encoding="utf-8")
+        )
+        self.assertIn("m_EditorVersion: 2022.3.22f1", project_version.read_text(encoding="utf-8"))
+        self.assertEqual(manifest["dependencies"]["com.unity.test-framework"], "1.1.33")
+        self.assertIn("TestAssemblies", assembly["optionalUnityReferences"])
+        self.assertIn("Editor", assembly["includePlatforms"])
+
+    def test_workflow_has_secret_gated_actual_unity_editor_import_job(self) -> None:
+        workflow = (ROOT / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8")
+        self.assertIn("unity-license-check:", workflow)
+        self.assertIn("unity-editor-import:", workflow)
+        self.assertIn("needs.unity-license-check.outputs.available == 'true'", workflow)
+        self.assertIn("unityVersion: 2022.3.22f1", workflow)
+        self.assertIn("game-ci/unity-test-runner@v4", workflow)
+        self.assertIn("name: scp3960-blender-acceptance", workflow)
 
     def test_material_inventory_matches_blender_material_contract(self) -> None:
         for material_name in EXPECTED_MATERIALS:

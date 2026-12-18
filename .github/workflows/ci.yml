@@ -299,3 +299,77 @@ jobs:
           path: ${{ runner.temp }}/scp3960-blender-52-compatibility/
           if-no-files-found: warn
           retention-days: 14
+
+  unity-license-check:
+    runs-on: ubuntu-slim
+    outputs:
+      available: ${{ steps.detect.outputs.available }}
+    steps:
+      - name: Detect Unity license configuration
+        id: detect
+        shell: bash
+        env:
+          UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
+          UNITY_SERIAL: ${{ secrets.UNITY_SERIAL }}
+        run: |
+          if [[ -n "${UNITY_LICENSE}" || -n "${UNITY_SERIAL}" ]]; then
+            echo "available=true" >> "${GITHUB_OUTPUT}"
+            echo "Unity Editor import tests are enabled."
+          else
+            echo "available=false" >> "${GITHUB_OUTPUT}"
+            echo "::notice::Unity Editor import job is skipped because no UNITY_LICENSE or UNITY_SERIAL secret is configured."
+          fi
+
+  unity-editor-import:
+    needs: [blender-acceptance, unity-license-check]
+    if: ${{ needs.unity-license-check.outputs.available == 'true' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    permissions:
+      contents: read
+      checks: write
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Download Blender 4.5.18 FBX artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: scp3960-blender-acceptance
+          path: ${{ runner.temp }}/scp3960-blender-acceptance
+
+      - name: Prepare Unity import test project
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p unity-ci-project/Assets/SCP3960
+          cp unity/Assets/Editor/SCP3960UnityImport.cs \
+            unity-ci-project/Assets/Tests/Editor/SCP3960UnityImport.cs
+          cp "${RUNNER_TEMP}/scp3960-blender-acceptance/scp-3960.fbx" \
+            unity-ci-project/Assets/SCP3960/scp-3960.fbx
+          test -s unity-ci-project/Assets/Tests/Editor/SCP3960UnityImport.cs
+          test -s unity-ci-project/Assets/SCP3960/scp-3960.fbx
+
+      - name: Compile and execute FBX import tests in Unity 2022.3.22f1
+        uses: game-ci/unity-test-runner@v4
+        id: unity-tests
+        env:
+          UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
+          UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
+          UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
+          UNITY_SERIAL: ${{ secrets.UNITY_SERIAL }}
+        with:
+          projectPath: unity-ci-project
+          unityVersion: 2022.3.22f1
+          testMode: editmode
+          artifactsPath: artifacts/unity-import-test-results
+          githubToken: ${{ secrets.GITHUB_TOKEN }}
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: scp3960-unity-import-test-results
+          path: |
+            ${{ steps.unity-tests.outputs.artifactsPath }}
+            unity-ci-project/Library/SCP3960/
+          if-no-files-found: warn
+          retention-days: 14

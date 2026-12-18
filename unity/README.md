@@ -42,3 +42,16 @@ The C# Editor tools have not been compiled or run in Unity in this repository en
 `SCP3960UnityImport.cs` explicitly maps the Blender armature to the 19 available Unity Humanoid bones and offers a read-only imported-FBX validator. Its prepare command requires confirmation and changes only the selected FBX's ModelImporter settings. `SCP3960HeartbeatSetup.cs` separately adds the local-only ControllerHeartbeat FX loop and requires the VRChat SDK packages.
 
 Python source-contract tests compare the mapping with the Blender rig contract. They do not compile C# or execute Unity's ModelImporter/AvatarBuilder.
+
+
+## Automated Unity Editor import CI
+
+The repository contains a minimal, separate test project under `unity-ci-project/`. It is not the production VCC avatar project and imports only the Unity FBX importer tool; the heartbeat helper is a separate source overlay that depends on the VRChat SDK.
+
+The GitHub Actions `unity-editor-import` job downloads the Blender 4.5.18 FBX from the same workflow run, copies the current importer source into the test assembly, and runs EditMode tests using **Unity 2022.3.22f1** through GameCI. The test calls the same non-interactive import method used by the editor menu, reimports the artifact as Humanoid, and runs the read-only validator against Unity's generated Avatar, mappings, hierarchy, materials, scale and hatch animation. The JSON report is kept with the test artifacts.
+
+The CI test job is license-gated. GameCI requires a Unity license. For a Personal license, add the contents of a locally generated `.ulf` file as the repository Actions secret `UNITY_LICENSE`, plus `UNITY_EMAIL` and `UNITY_PASSWORD`. For a Professional license, configure `UNITY_EMAIL`, `UNITY_PASSWORD`, and `UNITY_SERIAL` instead. Do not commit license files or share their contents in chat. Until `UNITY_LICENSE` or `UNITY_SERIAL` is configured, the Unity Editor job is **skipped**, not reported as passed. Forked pull requests cannot access repository secrets and also skip this job.
+
+GameCI references: [Activation](https://game.ci/docs/github/activation/) and [Test Runner](https://game.ci/docs/github/test-runner/).
+
+Unity 2022.3's `ModelImporterAvatarSetup.CreateFromThisModel` creates an Avatar sub-asset and adds an Animator component to the imported model root. The validator's temporary Animator creation remains a defensive fallback for unusual/legacy model prefabs, not the expected normal path: [Unity 2022.3 API](https://docs.unity.cn/2022.3/Documentation/ScriptReference/ModelImporterAvatarSetup.CreateFromThisModel.html).
