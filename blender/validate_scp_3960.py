@@ -19,6 +19,7 @@ from pathlib import Path
 from typing import Any
 
 import bpy
+from mathutils import Vector
 
 TARGET_HEIGHT_M = 0.310
 HEIGHT_TOLERANCE_M = 0.002
