@@ -36,3 +36,14 @@
 3. **Avatar integration:** add and test the alternating ControllerHeartbeat Bool Animator output, then calibrate the three Contact receivers to the actual 0.310 m avatar scale.
 4. **VexRock host qualification:** boot a recorded Armbian image, run the host preflight, install but do not auto-start the service, validate the two OSC directions, then perform one supervised client test.
 5. **GPU / AI:** MI50 rendering and any local LLM/TTS service remain separate, unimplemented workstreams. No client-count or memory-per-instance claims are established.
+
+
+## Unity heartbeat + one-client OSC verification — 2026-12-18
+
+- Added root `AGENTS.md` with project boundaries, Git workflow, validation requirements, OSC contract, safety limitations, Unity/Blender expectations, VexRock deployment rules, and licensing/provenance guidance. The uploaded conversation file was a technical handoff, not a separate AGENTS template; this is a project-specific repository instruction file rather than a verbatim template copy.
+- Added `unity/Assets/Editor/SCP3960HeartbeatSetup.cs`. It adds a namespaced two-state FX heartbeat layer, local-only Avatar Parameter Driver operations, and an unsaved/unsynced Bool parameter without replacing unrelated FX layers. Requires an editable custom FX Animator Controller.
+- Added `src/scp3960/probe.py` and CLI entry point `scp3960-probe`. It is listen-only, defaults to 127.0.0.1:9001, accepts exact configured sender IPv4 addresses, checks six parameter names/types, validates heartbeat transitions/freshness, and exits nonzero on incomplete or malformed output.
+- Added `tests/test_probe.py`, `docs/osc-verification.md`, and `unity/README.md`; updated avatar setup, README, plan, and CI.
+- Official VRChat docs support the state-entry Avatar Parameter Driver model and change-driven avatar OSC output. The Unity helper remains uncompiled/unrun in this environment.
+- The exact-head CI run for these additions is pending; do not report the branch green until all four matrix jobs pass.
+- Still unverified: Unity Editor compilation, generated Animator inspection, Build & Test, published-avatar parameter output, live `scp3960-probe` run, Orange Pi install, and hardware/client qualification.
