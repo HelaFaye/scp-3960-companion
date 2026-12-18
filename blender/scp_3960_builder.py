@@ -24,6 +24,56 @@ from mathutils import Vector
 MODEL_HEIGHT_M = 0.310
 EYE_COLOR_HEX = "#D9F5FF"
 
+RIGID_PART_BONES = {
+    "Head_Core": "Head",
+    "Eye_L": "Head",
+    "Eye_R": "Head",
+    "Hood_Dome": "Head",
+    "Hood_Point": "Hood_Tip",
+    "Neck_Rod": "Neck",
+    "Chest_Back_Shell": "Chest",
+    "Chest_Side_L": "Chest",
+    "Chest_Side_R": "Chest",
+    "Chest_Top_Rail": "Chest",
+    "Chest_Bottom_Rail": "Chest",
+    "Cavity_Back_Wall": "Chest",
+    "Cavity_Floor": "Chest",
+    "Cavity_Ceiling": "Chest",
+    "Rune_Ring_1": "Chest",
+    "Rune_Ring_2": "Chest",
+    "Rune_Ring_3": "Chest",
+    "Rune_Glyph_01": "Chest",
+    "Rune_Glyph_02": "Chest",
+    "Rune_Glyph_03": "Chest",
+    "Rune_Glyph_04": "Chest",
+    "Rune_Glyph_05": "Chest",
+    "Rune_Glyph_06": "Chest",
+    "Rune_Glyph_07": "Chest",
+    "Rune_Glyph_08": "Chest",
+    "Waist_Belt": "Hips",
+    "Pelvis_Block": "Hips",
+    "Shoulder_Joint_L": "Shoulder_L",
+    "Shoulder_Joint_R": "Shoulder_R",
+    "UpperArm_Rod_L": "UpperArm_L",
+    "UpperArm_Rod_R": "UpperArm_R",
+    "Elbow_Joint_L": "LowerArm_L",
+    "Elbow_Joint_R": "LowerArm_R",
+    "Forearm_Bracer_L": "LowerArm_L",
+    "Forearm_Bracer_R": "LowerArm_R",
+    "Hand_Block_L": "Hand_L",
+    "Hand_Block_R": "Hand_R",
+    "Hip_Joint_L": "UpperLeg_L",
+    "Hip_Joint_R": "UpperLeg_R",
+    "Thigh_Rod_L": "UpperLeg_L",
+    "Thigh_Rod_R": "UpperLeg_R",
+    "Knee_Joint_L": "LowerLeg_L",
+    "Knee_Joint_R": "LowerLeg_R",
+    "Shin_Greave_L": "LowerLeg_L",
+    "Shin_Greave_R": "LowerLeg_R",
+    "Foot_Boot_L": "Foot_L",
+    "Foot_Boot_R": "Foot_R",
+}
+
 
 def srgb_channel_to_linear(value: float) -> float:
     value /= 255.0
@@ -353,10 +403,10 @@ def build_armature() -> bpy.types.Object:
     for side, sign in (("L", 1), ("R", -1)):
         bones.extend(
             [
-                (f"Shoulder_{side}", "Chest", (sign * 0.015, 0.0, 0.230), (sign * 0.042, 0.0, 0.230)),
-                (f"UpperArm_{side}", f"Shoulder_{side}", (sign * 0.042, 0.0, 0.230), (sign * 0.052, 0.0, 0.180)),
-                (f"LowerArm_{side}", f"UpperArm_{side}", (sign * 0.052, 0.0, 0.180), (sign * 0.056, -0.002, 0.128)),
-                (f"Hand_{side}", f"LowerArm_{side}", (sign * 0.056, -0.002, 0.128), (sign * 0.056, -0.003, 0.108)),
+                (f"Shoulder_{side}", "Chest", (sign * 0.015, 0.0, 0.230), (sign * 0.043, 0.0, 0.230)),
+                (f"UpperArm_{side}", f"Shoulder_{side}", (sign * 0.043, 0.0, 0.230), (sign * 0.078, 0.0, 0.230)),
+                (f"LowerArm_{side}", f"UpperArm_{side}", (sign * 0.078, 0.0, 0.230), (sign * 0.121, -0.002, 0.230)),
+                (f"Hand_{side}", f"LowerArm_{side}", (sign * 0.121, -0.002, 0.230), (sign * 0.141, -0.003, 0.230)),
                 (f"UpperLeg_{side}", "Hips", (sign * 0.020, 0.0, 0.140), (sign * 0.021, 0.0, 0.083)),
                 (f"LowerLeg_{side}", f"UpperLeg_{side}", (sign * 0.021, 0.0, 0.083), (sign * 0.021, 0.001, 0.014)),
                 (f"Foot_{side}", f"LowerLeg_{side}", (sign * 0.021, 0.001, 0.014), (sign * 0.021, -0.025, 0.007)),
@@ -394,13 +444,35 @@ def join_mesh_parts(parts: list[bpy.types.Object]) -> bpy.types.Object:
         for modifier in list(obj.modifiers):
             bpy.context.view_layer.objects.active = obj
             bpy.ops.object.modifier_apply(modifier=modifier.name)
+
+        bone_name = RIGID_PART_BONES.get(obj.name)
+        if bone_name is None:
+            raise RuntimeError(f"No rigid armature bone mapping is defined for mesh part {obj.name!r}.")
+        group = obj.vertex_groups.new(name=bone_name)
+        if obj.data.vertices:
+            group.add([vertex.index for vertex in obj.data.vertices], 1.0, "REPLACE")
+        obj["SCP3960_Rigid_Bone"] = bone_name
+
     bpy.context.view_layer.objects.active = converted[0]
     bpy.ops.object.join()
     body = bpy.context.view_layer.objects.active
     body.name = "SCP_3960_Mesh"
+    body["Binding_Method"] = "Rigid one-hot vertex groups; no automatic weights on mechanical parts."
+    body["Rigid_Bone_Groups"] = sorted(set(RIGID_PART_BONES.values()))
     for polygon in body.data.polygons:
         polygon.use_smooth = True
     return body
+
+
+def bind_rigid_body(body: bpy.types.Object, rig: bpy.types.Object) -> None:
+    """Bind mechanical geometry with one full-weight bone group per source component."""
+    world_matrix = body.matrix_world.copy()
+    body.parent = rig
+    body.parent_type = "OBJECT"
+    body.matrix_world = world_matrix
+    modifier = body.modifiers.new(name="SCP3960_Rigid_Armature", type="ARMATURE")
+    modifier.object = rig
+    modifier.use_deform_preserve_volume = False
 
 
 def build_character() -> None:
@@ -467,24 +539,24 @@ def build_character() -> None:
                     f"UpperArm_Rod_{side}",
                     0.006,
                     0.006,
-                    0.046,
-                    (sign * 0.048, 0.0, 0.205),
+                    0.036,
+                    (sign * 0.060, 0.0, 0.230),
                     joint,
-                    rotation=(0.0, sign * -0.12, 0.0),
+                    rotation=(0.0, math.radians(90.0), 0.0),
                 ),
-                make_sphere(f"Elbow_Joint_{side}", 0.008, (sign * 0.052, 0.0, 0.180), joint, segments=12, rings=8),
+                make_sphere(f"Elbow_Joint_{side}", 0.008, (sign * 0.078, 0.0, 0.230), joint, segments=12, rings=8),
                 make_box(
                     f"Forearm_Bracer_{side}",
-                    (0.022, 0.022, 0.048),
-                    (sign * 0.055, -0.002, 0.153),
+                    (0.046, 0.022, 0.022),
+                    (sign * 0.101, -0.002, 0.230),
                     armor,
                     taper_top=0.85,
                     taper_bottom=1.05,
                 ),
                 make_box(
                     f"Hand_Block_{side}",
-                    (0.014, 0.018, 0.020),
-                    (sign * 0.056, -0.003, 0.118),
+                    (0.020, 0.018, 0.020),
+                    (sign * 0.132, -0.003, 0.230),
                     joint,
                 ),
                 make_sphere(f"Hip_Joint_{side}", 0.009, (sign * 0.020, 0.0, 0.140), joint, segments=14, rings=10),
@@ -509,11 +581,7 @@ def build_character() -> None:
 
     body = join_mesh_parts(body_parts)
     rig = build_armature()
-    bpy.ops.object.select_all(action="DESELECT")
-    body.select_set(True)
-    rig.select_set(True)
-    bpy.context.view_layer.objects.active = rig
-    bpy.ops.object.parent_set(type="ARMATURE_AUTO")
+    bind_rigid_body(body, rig)
 
     # Keep the cape as its own flexible mesh so Cape_01..03 can drive secondary motion.
     bpy.ops.object.select_all(action="DESELECT")
