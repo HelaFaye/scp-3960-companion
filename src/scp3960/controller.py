@@ -1,4 +1,4 @@
-"""Thread-safe, bounded follower state machine independent of the OSC transport."""
+"""Thread-safe, bounded contact-reactive controller independent of OSC transport."""
 
 from __future__ import annotations
 
@@ -6,7 +6,7 @@ import math
 import random
 import threading
 import time
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Protocol
 
 from .config import BotConfig
@@ -55,11 +55,17 @@ class _SensorState:
     head_pat: bool = False
     chest_open: bool = False
     following: bool = True
-    last_sensor_at: float | None = None
+    last_heartbeat_at: float | None = None
+    heartbeat_value: bool | None = None
+    sensor_updated_at: dict[str, float] = field(default_factory=dict)
 
 
 class SCP3960Bot:
-    """Translate fresh avatar contact parameters into safe, bounded OSC inputs."""
+    """Translate fresh client heartbeats and latched contact values into bounded OSC inputs.
+
+    VRChat avatar-parameter OSC output is change-driven. Contact values are therefore retained
+    until their next explicit change; a separate alternating heartbeat provides client liveness.
+    """
 
     def __init__(
         self,
@@ -83,6 +89,13 @@ class SCP3960Bot:
         self._last_follow_notice = float("-inf")
 
     @staticmethod
+    def _timestamp(value: float) -> float:
+        timestamp = float(value)
+        if not math.isfinite(timestamp):
+            raise ValueError("timestamp must be finite")
+        return timestamp
+
+    @staticmethod
     def _bool_value(value: object) -> bool:
         if isinstance(value, bool):
             return value
@@ -104,36 +117,54 @@ class SCP3960Bot:
             self.sender.send_message(address, value)
 
     def _send_axes(self, decision: ControlDecision) -> None:
-        # VRChat expects axes to be reset to zero when they are no longer being used.
-        self._send("/input/Vertical", float(decision.vertical))
-        self._send("/input/Horizontal", float(decision.horizontal))
-        self._send("/input/LookHorizontal", float(decision.look_horizontal))
+        """Send all owned axes atomically, attempting every neutralization on send failure."""
+        messages = (
+            ("/input/Vertical", float(decision.vertical)),
+            ("/input/Horizontal", float(decision.horizontal)),
+            ("/input/LookHorizontal", float(decision.look_horizontal)),
+        )
+        first_error: Exception | None = None
+        with self._send_lock:
+            for address, value in messages:
+                try:
+                    self.sender.send_message(address, value)
+                except Exception as exc:  # try the remaining axes even if one send fails
+                    if first_error is None:
+                        first_error = exc
+        if first_error is not None:
+            raise first_error
 
     def stop(self) -> None:
-        """Send neutral values to every axis this controller owns."""
+        """Best-effort neutral values for every movement axis this controller owns."""
         self._send_axes(ControlDecision(mode="stopped"))
 
     def say(self, message: str, *, play_sound: bool = False) -> bool:
         """Send a rate-limited VRChat chatbox message; return whether it was sent."""
-        now = self._clock()
         with self._chat_lock:
+            now = self._timestamp(self._clock())
             if now - self._last_chat_at < self.config.chat_cooldown_s:
                 return False
+            payload = f"[{self.unit_id}] {message}"[:144]
+            self._send("/chatbox/input", [payload, True, bool(play_sound)])
             self._last_chat_at = now
-        payload = f"[{self.unit_id}] {message}"[:144]
-        self._send("/chatbox/input", [payload, True, bool(play_sound)])
-        return True
+            return True
 
     def handle_proximity(self, sensor: str, value: object, *, now: float | None = None) -> None:
         if sensor not in {"front", "left", "right"}:
             raise ValueError(f"unknown proximity sensor: {sensor}")
         proximity = self._proximity_value(value)
-        timestamp = self._clock() if now is None else now
-        if not math.isfinite(timestamp):
-            raise ValueError("sensor timestamp must be finite")
+        timestamp = self._timestamp(self._clock() if now is None else now)
         with self._state_lock:
             setattr(self._state, sensor, proximity)
-            self._state.last_sensor_at = timestamp
+            self._state.sensor_updated_at[sensor] = timestamp
+
+    def handle_heartbeat(self, value: object, *, now: float | None = None) -> None:
+        """Record a changing Bool parameter emitted periodically by the avatar Animator."""
+        heartbeat = self._bool_value(value)
+        timestamp = self._timestamp(self._clock() if now is None else now)
+        with self._state_lock:
+            self._state.heartbeat_value = heartbeat
+            self._state.last_heartbeat_at = timestamp
 
     def handle_head_pat(self, value: object) -> None:
         active = self._bool_value(value)
@@ -161,18 +192,22 @@ class SCP3960Bot:
             self.stop()
 
     def decide(self, *, now: float | None = None) -> ControlDecision:
-        """Pure movement decision based on a locked snapshot of the sensor state."""
-        timestamp = self._clock() if now is None else now
+        """Return a bounded movement decision from a locked snapshot of sensor state."""
+        timestamp = self._timestamp(self._clock() if now is None else now)
         with self._state_lock:
             front = self._state.front
             left = self._state.left
             right = self._state.right
             following = self._state.following
-            last_sensor_at = self._state.last_sensor_at
+            last_heartbeat_at = self._state.last_heartbeat_at
 
         if not following:
             return ControlDecision(mode="disabled")
-        if last_sensor_at is None or timestamp - last_sensor_at > self.config.sensor_timeout_s:
+        if (
+            last_heartbeat_at is None
+            or timestamp < last_heartbeat_at
+            or timestamp - last_heartbeat_at > self.config.heartbeat_timeout_s
+        ):
             return ControlDecision(mode="stale")
 
         if max(front, left, right) < 0.05:
@@ -196,7 +231,7 @@ class SCP3960Bot:
         )
 
     def tick(self, *, now: float | None = None) -> ControlDecision:
-        timestamp = self._clock() if now is None else now
+        timestamp = self._timestamp(self._clock() if now is None else now)
         decision = self.decide(now=timestamp)
         self._send_axes(decision)
 
