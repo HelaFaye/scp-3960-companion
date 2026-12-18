@@ -1,0 +1,28 @@
+[Unit]
+Description=SCP-3960 VRChat OSC companion controller
+After=default.target
+
+[Service]
+Type=simple
+WorkingDirectory=%h/.local/share/scp3960
+ExecStart=%h/.local/share/scp3960/venv/bin/scp3960 --config %h/.config/scp3960/config.json
+Environment=PYTHONUNBUFFERED=1
+Environment=PYTHONDONTWRITEBYTECODE=1
+Restart=on-failure
+RestartSec=3
+KillSignal=SIGTERM
+TimeoutStopSec=5
+UMask=0077
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectSystem=strict
+ProtectHome=read-only
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictAddressFamilies=AF_INET AF_UNIX
+RestrictSUIDSGID=yes
+LockPersonality=yes
+
+[Install]
+WantedBy=default.target

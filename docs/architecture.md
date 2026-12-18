@@ -1,72 +1,94 @@
 # Architecture and milestones
 
-## Current data flow
+## Data flow
 
-```text
-VRChat Contact Receivers
-        │ OSC output: FollowFront / FollowLeft / FollowRight / HeadPat / ChestHatchOpen
-        ▼
-python-osc UDP listener ──► validated sensor state ──► bounded follower state machine
-                                                        │
-                                                        ▼
-                                    /input/Vertical, /input/Horizontal,
-                                    /input/LookHorizontal, /chatbox/input,
-                                    /avatar/parameters/HoodWiggle
-                                                        │
-                                                        ▼
-                                                   VRChat client
-```
+~~~text
+Avatar Contact Receivers + ControllerHeartbeat
+  OSC output: FollowFront / FollowLeft / FollowRight / HeadPat /
+              ChestHatchOpen / ControllerHeartbeat
+        |
+        v
+IP-allowlisted python-osc UDP listener
+        |
+        v
+bounded contact-reactive state machine
+        |
+        +-- /input/Vertical
+        +-- /input/Horizontal
+        +-- /input/LookHorizontal
+        +-- /chatbox/input
+        +-- /avatar/parameters/HoodWiggle
+                 |
+                 v
+              VRChat
+~~~
 
 ## Safety and control boundaries
 
-- Single-client config is the default.
-- OSC listeners bind to `127.0.0.1` unless the operator explicitly changes `listen_host`.
-- Proximity is clamped to `0.0–1.0`; turn and speed outputs are clamped.
-- Missing/stale sensor data returns all owned movement axes to zero.
-- `set_following(False)` immediately sends neutral axes.
-- The controller uses official OSC input endpoints and does not patch or inject into the VRChat
-  process.
+- The default is one client, UDP loopback, and exact source allowlist 127.0.0.1.
+- Non-loopback listeners require exact, explicit IPv4 source addresses; wildcard bind addresses, CIDRs, and hostnames are rejected. Also restrict the UDP port at the host/container firewall.
+- Proximity values are clamped to 0.0–1.0; forward and turn outputs are bounded.
+- VRChat avatar-parameter output is change-driven. Contact values are latched until changed; a separate alternating Bool heartbeat (default timeout two seconds) detects a silent avatar output stream and sends neutral axes.
+- A heartbeat does not acknowledge every Contact packet. If one UDP contact-exit packet is lost while heartbeat packets continue, the old value may persist. This remains a limitation requiring supervised testing.
+- set_following(False) and stale heartbeat send neutral values to all owned axes.
+- Shutdown attempts to zero every axis independently even if one send fails.
+- The controller uses official OSC input endpoints. It does not patch, inject into, or modify VRChat.
+
+## Platform deployment
+
+The VexRock integration is a native AArch64 Python process installed in a systemd **user** service. The controller itself does not use the MI50 or require ROCm/HIP, Vulkan, or a DRM render node. The Android/Waydroid client, graphics path, and cross-container networking are separate tests.
 
 ## Milestones
 
-### M0 — Repository and executable controller
+### M0 — Source prototype
 
-- [x] Private repository created.
-- [x] Strict JSON configuration with unique ports and unit IDs.
-- [x] Pure movement controller and injectable sender for tests.
-- [x] OSC transport, CLI, example config, offline tests, and CI workflow.
-- [x] Procedural Blender source for model, rig, cape, rune cavity, and hatch action.
-- [x] Attribution and CC BY-SA 3.0 license recorded.
+- [x] Procedural Blender source for the character and hatch action.
+- [x] OSC config, bounded movement controller, CLI, dry-run, and initial unit tests.
+- [x] Attribution and CC BY-SA 3.0 notice.
 
-### M1 — Blender / Unity integration
+### M1 — Controller and native VexRock packaging
 
-- [ ] Run builder in Blender 3.6+ and verify evaluated dimensions are 0.310 m.
-- [ ] Inspect automatic weights and correct any cross-joint deformation.
-- [ ] Verify chest-door hinge action and export to FBX.
-- [ ] Validate Humanoid mapping, T-pose, PhysBones, Contact Receivers, and FX parameters in Unity.
-- [ ] Confirm VRChat OSC output parameter values and control path end-to-end.
+- [x] Exact IPv4 sender allowlist and loopback-only defaults.
+- [x] Alternating avatar heartbeat liveness model and neutralization.
+- [x] Local UDP protocol test scaffolding.
+- [x] Native AArch64 host preflight and per-user systemd unit/installer.
+- [ ] CI validation of all new tests and deployment scripts.
+- [ ] Test the installer and systemd unit on actual VexRock/Armbian.
 
-### M2 — Controller qualification
+### M2 — Blender / Unity integration
 
-- [ ] Test with one official VRChat client in a private world.
-- [ ] Tune contact bounds using the actual imported avatar scale.
-- [ ] Verify stale-data stop and shutdown neutralization under packet loss / process termination.
-- [ ] Add a hardware/local integration test that does not require public sessions.
+- [ ] Run builder in Blender 4.5 LTS and verify evaluated size.
+- [ ] Inspect rigid armor weights, cape deformation, and hatch hinge.
+- [ ] Export/import FBX and validate Humanoid mapping.
+- [ ] Create FX Animator with heartbeat, HoodWiggle and ChestHatchOpen.
+- [ ] Validate all six OSC output parameters and the HoodWiggle input in a real client.
 
-### M3 — Edge experiments
+### M3 — One-client desktop integration
 
-- [ ] Confirm current Android app availability/requirements and Waydroid compatibility.
-- [ ] Measure GPU renderer and DRM device selection on RK3588 + MI50.
-- [ ] Establish one-client RAM/VRAM/CPU/thermal baseline.
-- [ ] Increase concurrency only after previous gate passes.
-- [ ] Evaluate LLM/TTS as a separate process and memory budget.
+- [ ] Test one official VRChat desktop client in a private test environment.
+- [ ] Calibrate contact volumes to the actual 0.310 m avatar scale.
+- [ ] Test heartbeat loss, packet loss, process termination, and shutdown with visible logs.
+- [ ] Keep movement at low bounded speed; do not test unattended.
+
+### M4 — Waydroid and VexRock platform
+
+- [ ] Build/boot the pinned Armbian baseline or another recorded VexRock-compatible image.
+- [ ] Verify official client support in the actual Android environment without modifying the client.
+- [ ] Measure the actual Waydroid↔host IPv4 addresses and configure exact host bind/source allowlist.
+- [ ] Validate bidirectional OSC routing, one client, 30-minute baseline, CPU/memory/thermal behavior.
+- [ ] Keep GPU rendering qualification independent of the Python controller.
+
+### M5 — Scaling / optional intelligence
+
+- [ ] Add more clients only after single-client stability and isolation are verified.
+- [ ] Profile each client count; no capacity claims until measured.
+- [ ] Implement local LLM/TTS only as separate processes after CPU/RAM/VRAM budgets are recorded.
 
 ## Known gaps
 
-- Blender is not installed in the authoring environment; the builder is syntax-checked only.
-- No Unity project, generated Animator Controller, or VRChat SDK package is included.
-- No TTS engine or local LLM adapter is implemented; chatbox text is the only voice-adjacent output.
-- Contact geometry from the handoff is not scaled consistently with the 0.310 m character and must
-  be recalibrated before any live movement test.
-- Waydroid, ARM64 Android client support, multi-instance operation, and MI50 graphics acceleration
-  remain unqualified.
+- Blender source has not yet been run inside Blender; no generated .blend or FBX is supplied.
+- No Unity project or generated FX Animator is included.
+- The heartbeat depends on an Animator that has not yet been built/tested.
+- A lost individual Contact parameter change cannot be recovered from the heartbeat alone.
+- No official VRChat client/OSC session or Orange Pi/MI50 hardware qualification has been performed.
+- The movement input is local proximity, not player world position; it cannot track a distant target.

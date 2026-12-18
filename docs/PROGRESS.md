@@ -1,0 +1,38 @@
+# Progress — VexRock-targeted companion
+
+**Updated:** 2026-12-17  
+**Working branch:** feat/vexrock-arm64-runtime  
+**Platform repository reviewed:** HelaFaye/OrangePi5P-Gaming-Armbian main at 4ee7545db6b72574098cd827b14cade1de92ae5b
+
+## Platform audit
+
+- VexRock main is a diagnostics and Armbian build-framework foundation, not a published or hardware-qualified image.
+- VexRock PR #10 contains the pinned Orange Pi 5 Plus / Ubuntu Resolute / RK35xx vendor-kernel build baseline and AMDGPU/KFD cross-build. PR #9 adds the target-scoped customization hook. Both remain open and stacked; this companion implementation does not assume either is merged.
+- The Python OSC controller is a user-space service. It has no direct MI50, ROCm, HIP, Vulkan, DRM, or kernel dependency.
+- Android/Waydroid and the official VRChat client on the target are independent compatibility gates.
+
+## Implemented on this branch
+
+- Added an exact IPv4 source allowlist to every OSC listener; loopback remains the default.
+- Replaced the incorrect periodic proximity timeout model with a separate alternating ControllerHeartbeat Bool parameter. The controller stops all owned axes when the heartbeat is missing or expired.
+- Contact Proximity values remain latched until their next explicit change, because avatar-parameter OSC output is change-driven.
+- Hardened best-effort axis neutralization and CLI listener cleanup against individual UDP send failures.
+- Added config, controller, and localhost UDP protocol tests, including sender-address rejection.
+- Added native AArch64 host preflight, a per-user systemd service, an installer that preserves existing user config, and a VexRock-specific example config.
+- Updated README, avatar setup, architecture, edge deployment, and PLAN to document the changed OSC semantics and platform scope.
+
+## Validation state
+
+- The prior main-branch CI run 50206561109 attempt 2 passed on Python 3.10, 3.11, 3.12, and 3.13; it ran 13 tests per Python version plus package install, CLI dry-run, and Blender Python syntax compilation.
+- New feature-branch tests and deployment-script checks have not yet run in CI. Do not call this branch green until its exact-head Actions run completes.
+- The host preflight script is read-only, but it has not yet been run on an Orange Pi.
+- The installer and systemd user unit have not been exercised on Armbian. The service remains opt-in and is not automatically enabled or started.
+- No real VRChat client, avatar heartbeat, Contact receiver, Waydroid network path, Blender build, Unity project, MI50 rendering, or hardware workload has been validated.
+
+## Known limitations / next gates
+
+1. **Contact packet loss:** the heartbeat confirms that avatar output continues, not that each Contact change packet arrived. A lost single exit/change packet may leave the prior proximity value latched while heartbeats continue. Movement must remain bounded and supervised.
+2. **No world-space target tracking:** proximity receivers expose near-field contact values, not player coordinates. This is a contact-reactive follower, not a long-range world-space follower.
+3. **Avatar integration:** add and test the alternating ControllerHeartbeat Bool Animator output, then calibrate the three Contact receivers to the actual 0.310 m avatar scale.
+4. **VexRock host qualification:** boot a recorded Armbian image, run the host preflight, install but do not auto-start the service, validate the two OSC directions, then perform one supervised client test.
+5. **GPU / AI:** MI50 rendering and any local LLM/TTS service remain separate, unimplemented workstreams. No client-count or memory-per-instance claims are established.
