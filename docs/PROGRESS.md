@@ -2,7 +2,7 @@
 
 **Updated:** 2026-12-18
 
-**Working branch:** feat/vexrock-arm64-runtime
+**Working branch:** fix/unity-importer-temporary-animator
 
 **Platform repository reviewed:** HelaFaye/OrangePi5P-Gaming-Armbian main at 4ee7545db6b72574098cd827b14cade1de92ae5b
 
@@ -173,3 +173,16 @@
 
 - Added the `workflow_dispatch` trigger to `.github/workflows/ci.yml`. After the repository owner adds a Unity Personal `UNITY_LICENSE` secret or Professional `UNITY_SERIAL` secret (and the associated email/password secrets), they can run **Actions → CI → Run workflow** against the importer branch without creating a new commit.
 - The license-check step still runs first and the Unity Editor job remains skipped when the required secret is absent. Manual dispatch does not weaken or bypass the licensing gate.
+
+
+## Unity CI harness path hardening and Blender mirror fallback — 2026-12-18
+
+- Continued PR #3 on `fix/unity-importer-temporary-animator`. Latest head: `b4a34a95114acdaffabd2c294b35a02b43ad3827`.
+- Hardened the EditMode test's fixture and report paths. The FBX existence check now resolves from `Application.dataPath`, and the JSON report is written under the Unity project's absolute `Library/SCP3960/` directory. This avoids dependence on the Unity process working directory and matches the CI artifact upload path.
+- Added Python source-contract coverage for the project-root paths. Fixed an initial over-escaped regex and an assertion that assumed a one-line C# call; the final test checks the actual wrapped source expression.
+- Investigated repeated HTTP 403 responses from Blender's primary download host on some GitHub-hosted runner regions. The workflow now tries the primary host first, then the Blender project's listed Clarkson mirror for both the pinned archive and its matching versioned SHA-256 file. It still verifies the downloaded archive with `sha256sum --check` before extraction; no version pin or integrity check was relaxed.
+- Exact current branch-head push workflow [50243997018](https://github.com/HelaFaye/scp-3960-companion/actions/runs/50243997018) completed successfully on `b4a34a95114acdaffabd2c294b35a02b43ad3827`. The Python 3.10–3.13 jobs each passed the full 37-test suite; the dedicated Unity source-contract test invocation passed all 9 checks.
+- Blender 4.5.18 passed 18/18 structural/pose checks, 11/11 FBX re-import checks, and 6/6 CPU preview renders. Blender 5.2.5 passed the same 18/18, 11/11, and 6/6 gates. The logs show the Clarkson mirror supplied both archives and both downloaded archives passed SHA-256 verification.
+- Latest workflow artifacts: [Blender 4.5.18 acceptance](https://github.com/HelaFaye/scp-3960-companion/actions/runs/50243997018/artifacts/17203545615) and [Blender 5.2.5 compatibility](https://github.com/HelaFaye/scp-3960-companion/actions/runs/50243997018/artifacts/17202578121).
+- `unity-license-check` passed, but `unity-editor-import` was skipped because neither Unity Personal nor Professional license secret is configured. No Unity C# compilation, ModelImporter execution, AvatarBuilder validation, or direct Unity import pass is claimed. The separate production VRChat SDK/VCC and live-client gates also remain open.
+- PR [#3](https://github.com/HelaFaye/scp-3960-companion/pull/3) remains open, unmerged, and mergeable. The previous PR-event attempt had a regional 403 while downloading Blender 4.5.18; the current exact-head push run passed through the mirror fallback.
