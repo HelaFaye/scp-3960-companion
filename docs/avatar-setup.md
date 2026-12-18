@@ -1,6 +1,6 @@
 # Unity / VRChat SDK3 avatar setup
 
-This is an integration checklist, not a generated Unity project. It assumes the Blender builder has been run and the mesh, rig, and chest hatch action have been inspected in Blender first.
+This is an integration checklist, not a generated Unity project. It assumes the Blender builder has been run in an isolated Blender 4.5 LTS process and its evaluated-bounds/rig/hatch report and visual inspection have been reviewed first. See [blender-validation.md](blender-validation.md).
 
 ## 1. Export and import
 
