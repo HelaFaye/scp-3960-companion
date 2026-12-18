@@ -97,7 +97,7 @@ namespace SCP3960.EditorTools
                 return;
             }
 
-            GameObject clockObject = EnsureClockObject(descriptor.transform);
+            GameObject clockObject = EnsureClockObject(avatarAnimator.transform);
             if (clockObject == null)
             {
                 return;
