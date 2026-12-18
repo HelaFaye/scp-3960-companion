@@ -14,6 +14,10 @@ The controller does not bypass anti-cheat, modify the VRChat client, or synthesi
 credentials. Use it only with clients and accounts you are authorized to operate and in accordance
 with VRChat's current rules.
 
+## Roadmap
+
+See [`docs/PLAN.md`](docs/PLAN.md) for the sequenced implementation plan, dependencies, acceptance gates, and current blockers.
+
 ## Current status
 
 **Prototype / not hardware-qualified.** The Python controller and its tests are the first executable
