@@ -389,3 +389,12 @@ These source-level checks do not compile the C# helper. This repository has no c
 - Added `docs/blender-validation.md` with a single-process background invocation. It uses `--factory-startup` because the existing builder calls `read_factory_settings(use_empty=True)` and resets the open scene. The builder's documentation and root AGENTS.md now explicitly prohibit running it in an existing user project.
 - Updated the existing CI workflow to syntax-check both Blender scripts. This is Python syntax only; no Blender binary is installed in this task environment and no actual geometry report has been produced yet.
 - The Blender report is a structural first pass, not a substitute for manual topology/deformation, pose, hinge-clearance, render, FBX, Unity Humanoid, or VRChat acceptance.
+
+
+## 13. Final patch-range CI and Blender API review — 2026-12-18
+
+- Corrected the CI whitespace gate. The old plain git diff --check ran in a clean checkout and could pass without inspecting the submitted patch. The workflow now fetches full history and checks PR base-to-head or push before-to-head ranges. It also syntax-checks scripts/check.sh.
+- The first meaningful patch-range run exposed three trailing spaces in Markdown metadata line breaks. Those were replaced with explicit paragraph breaks. A direct inspection of the current PR diff then found zero added lines with trailing whitespace.
+- Exact current PR-head run [50221518560](https://github.com/HelaFaye/scp-3960-companion/actions/runs/50221518560) passed for Python 3.10, 3.11, 3.12, and 3.13. Each job ran 28 tests (112 total), compiled both Blender scripts, passed the deployment fixture, and passed the patch-range whitespace check. All four logs contained zero warnings and zero errors.
+- Reviewed Blender 4.5 API documentation for the reporter's evaluated dependency-graph approach: evaluated objects include animation/modifier state, and temporary evaluated meshes are released using to_mesh_clear(). The exact API links are documented in docs/blender-validation.md.
+- The current branch is green for source/host CI. The Blender executable is absent in this environment, so no measured bounds report or visual/deformation inspection has been produced. Unity/VCC compilation, the read-only Unity validator, Build & Test, and real-client OSC remain separate unverified gates.
