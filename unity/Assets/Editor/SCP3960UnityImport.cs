@@ -113,6 +113,8 @@ namespace SCP3960.EditorTools
             public string avatarName;
             public bool avatarIsValid;
             public bool avatarIsHuman;
+            public bool animatorComponentAddedForValidation;
+            public string validationAnimatorObjectName;
             public float measuredHeightMeters;
             public float targetHeightMeters;
             public float maximumTPoseVerticalDeltaMeters;
@@ -351,14 +353,26 @@ namespace SCP3960.EditorTools
                     ", cape=" + objectNames.Contains(CapeObjectName) +
                     ", hatch door=" + objectNames.Contains(HatchObjectName) + ".");
 
+                // An imported FBX prefab can contain a rig and Avatar sub-asset without
+                // containing an Animator component. GetBoneTransform is an Animator API,
+                // so attach one only to this disposable instance when the prefab has none.
+                // Never add components to the imported model asset or a user scene object.
                 Animator animator = instance.GetComponentInChildren<Animator>(true);
-                if (animator != null && avatar != null)
+                if (animator == null)
                 {
-                    // Apply the imported Avatar to the temporary validation instance only.
-                    animator.avatar = avatar;
+                    animator = instance.AddComponent<Animator>();
+                    report.animatorComponentAddedForValidation = true;
                 }
-                bool canQueryHumanoid = animator != null && avatar != null &&
-                                        avatar.isValid && avatar.isHuman;
+                report.validationAnimatorObjectName = animator.gameObject.name;
+
+                bool canQueryHumanoid = avatar != null && avatar.isValid && avatar.isHuman;
+                if (canQueryHumanoid)
+                {
+                    // Configure and rebind the temporary Animator before querying Mecanim bones.
+                    animator.enabled = true;
+                    animator.avatar = avatar;
+                    animator.Rebind();
+                }
                 var missingHumanoidBones = new List<string>();
                 if (canQueryHumanoid)
                 {

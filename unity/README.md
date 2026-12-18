@@ -28,6 +28,8 @@ The tool leaves `Chest_Hatch`, `Cape_01`, `Cape_02`, `Cape_03`, and `Hood_Tip` o
 
 After reimport, select the FBX again and run **SCP-3960 → Validate Selected FBX Import**. This read-only validator checks Avatar validity, the complete required Mecanim bone set, auxiliary bones and mesh nodes, 0.310 m bounds, T-pose arm alignment, assigned renderer slots, six expected material families, and the imported Chest_Hatch rotation curve. It writes JSON under `Library/SCP3960/` and does not modify the FBX or scene.
 
+An imported FBX model prefab may have a Humanoid Avatar sub-asset without an Animator component. The validator adds an Animator to its hidden, temporary model instance only when needed, assigns the imported valid Humanoid Avatar, enables and rebinds it, then queries Mecanim bones. The temporary instance is destroyed in a `finally` block; the imported model asset and user scene are not changed. The JSON report records whether this fallback was needed.
+
 Open the FBX Rig **Configure** view and inspect Avatar Definition, T-pose, mapped bones, and auxiliary hierarchy manually. Material values in the JSON are an inventory, not proof of visual fidelity in Unity shaders.
 
 ## Validation boundary

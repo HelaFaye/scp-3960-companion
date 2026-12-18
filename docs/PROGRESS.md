@@ -147,3 +147,12 @@
 - Blender 4.5.18 and Blender 5.2.5 each completed the procedural build, 18/18 structural/pose checks, 11/11 FBX re-import checks, and six CPU renders.
 - The PR's initial attempt received HTTP 403 from the external Blender 5.2.5 archive host before the Blender process started; only that failed job was rerun. PR attempt 2 passed. The push run passed on its first attempt.
 - These checks validate the Python/Blender pipeline and the Unity tool's source-level contract only. They do not compile the C# Editor script or execute Unity's ModelImporter, AvatarBuilder, Avatar Definition, or VRChat SDK. Those remain Phase 4's first real-project acceptance gate.
+
+
+## Unity FBX validator CI hardening — 2026-12-17
+
+- Review found that the read-only validator assumed an imported FBX prefab already contained an Animator component before calling `Animator.GetBoneTransform`. Unity imports the Humanoid Avatar as a model sub-asset; the Animator is a separate GameObject component. The validator must not depend on a prefab instance already having that component.
+- Updated `SCP3960UnityImport.cs` to add an Animator only to the disposable model instance when absent, assign the valid imported Humanoid Avatar, enable/rebind the temporary Animator, and then query Mecanim bones. The report records whether it created the component and the transform hosting it. The existing `finally` cleanup destroys the temporary instance; no source asset or user scene is changed.
+- Added a dedicated CI step for `test_unity_import_contract.py` and a regression check for the missing-Animator path, Avatar assignment, enable/rebind calls, report fields, and temporary-instance cleanup.
+- This is a source-contract regression check, not a Unity Editor execution. The CI workflow does not install or license the Unity Editor. Actual ModelImporter reimport and Avatar.GetBoneTransform results remain to be verified in a version-pinned VCC project.
+- API references: [Unity 2022.3 Animator.GetBoneTransform](https://docs.unity3d.com/2022.3/Documentation/ScriptReference/Animator.GetBoneTransform.html), [Unity 2022.3 Animator.Rebind](https://docs.unity.cn/Documentation/ScriptReference/Animator.Rebind.html), and [Unity Humanoid Avatar import workflow](https://docs.unity.cn/Components/ConfiguringtheAvatar.html).

@@ -119,6 +119,32 @@ class UnityImportContractTests(unittest.TestCase):
         self.assertIn("AnimationUtility.GetCurveBindings", report_builder)
         self.assertIn('Path.Combine(projectRoot, "Library", "SCP3960")', self.unity_source)
 
+    def test_validator_supplies_animator_on_disposable_fbx_instance(self) -> None:
+        report_builder = self.unity_source.split(
+            "private static ImportReport BuildReport", 1
+        )[1].split("private static string[] MissingRequiredHumanNames", 1)[0]
+
+        self.assertIn(
+            "instance.GetComponentInChildren<Animator>(true)", report_builder
+        )
+        self.assertRegex(
+            report_builder,
+            r"if\s*\(animator\s*==\s*null\)\s*"
+            r"\{[^}]*instance\.AddComponent<Animator>\(\)",
+        )
+        self.assertIn("report.animatorComponentAddedForValidation = true;", report_builder)
+        self.assertIn("animator.enabled = true;", report_builder)
+        self.assertIn("animator.avatar = avatar;", report_builder)
+        self.assertIn("animator.Rebind();", report_builder)
+        self.assertIn("public bool animatorComponentAddedForValidation;", self.unity_source)
+        self.assertIn("public string validationAnimatorObjectName;", self.unity_source)
+        self.assertIn("UnityEngine.Object.DestroyImmediate(instance);", report_builder)
+
+        self.assertLess(
+            report_builder.index("instance.AddComponent<Animator>()"),
+            report_builder.index("animator.avatar = avatar;"),
+        )
+
     def test_material_inventory_matches_blender_material_contract(self) -> None:
         for material_name in EXPECTED_MATERIALS:
             self.assertIn(f'"{material_name}"', self.unity_source)
