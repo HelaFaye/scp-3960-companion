@@ -1,7 +1,9 @@
 """Procedural Blender builder for a 0.310 m SCP-3960 fan-avatar adaptation.
 
-Run from Blender 3.6+ or 4.x: Scripting > New > paste/open > Run Script.
-The script resets the active scene. Save a copy of your .blend before running it.
+Run in Blender 4.5 LTS from a disposable empty file or a background process using
+--factory-startup. This script calls read_factory_settings(use_empty=True), replacing
+the current file with an empty scene before building. Never run it in an existing
+user project. See docs/blender-validation.md for the isolated build + report command.
 
 The generated character is a stylized implementation based on the project brief. It does not
 reproduce an official model or use third-party reference images. The chest door is a separate
