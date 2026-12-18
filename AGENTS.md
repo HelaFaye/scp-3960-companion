@@ -85,6 +85,7 @@ Identify the intended architecture, OS, toolchain, SDK, client, and configuratio
 - Routine CI must not depend on live VRChat endpoints, credentials, a physical Orange Pi, or destructive device operations. Use synthetic OSC fixtures and local UDP sockets for regression tests.
 - Standard x86-64 CI only verifies the Python package and host-side shell fixtures. It does not qualify AArch64 runtime behavior, Blender execution, Unity compilation, VRChat avatar behavior, Waydroid, GPU paths, or physical hardware.
 - Verify runs on the exact branch/PR head and inspect job logs/artifacts. A workflow file existing, or a job merely queued, is not a passing test.
+- Whitespace checks must examine the actual changed patch range (PR base-to-head or push before-to-head); running plain `git diff --check` in a clean checkout can pass without checking the submitted commit.
 - Hardware- and Unity-dependent checks need an appropriate local Unity/VCC project, emulator, or correctly provisioned runner. Keep them separate from fast deterministic CI where such tooling is unavailable.
 
 Typical current Python/host checks:
@@ -98,6 +99,7 @@ scp3960 --config config/example.json --dry-run
 scp3960-probe --help
 python -m compileall -q src tests
 python -m py_compile blender/scp_3960_builder.py blender/validate_scp_3960.py
+bash -n scripts/check.sh
 bash -n scripts/check-vexrock-platform.sh
 bash -n scripts/install-vexrock-user-service.sh
 bash -n tests/test-vexrock-deploy.sh
