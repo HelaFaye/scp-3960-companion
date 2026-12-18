@@ -92,3 +92,10 @@ The VexRock integration is a native AArch64 Python process installed in a system
 - A lost individual Contact parameter change cannot be recovered from the heartbeat alone.
 - No official VRChat client/OSC session or Orange Pi/MI50 hardware qualification has been performed.
 - The movement input is local proximity, not player world position; it cannot track a distant target.
+
+
+## Avatar heartbeat and output probe
+
+The optional Unity Editor helper adds a namespaced, two-state heartbeat FX layer to an editable custom FX Animator Controller. Each state entry sets the local ControllerHeartbeat Bool using an Avatar Parameter Driver. The controller receives this Bool via OSC output. The helper is source-only until compiled and inspected in the actual VCC project.
+
+`scp3960-probe` is a listen-only check of the avatar-to-host leg. It does not send movement or mutate avatar parameters. It verifies the three Proximity Floats, two interaction Bools, and alternating ControllerHeartbeat Bool from the expected sender IPv4 address. Run it before live controller operation; both listener tools use UDP 9001, so they cannot be run simultaneously on the same bind address.
