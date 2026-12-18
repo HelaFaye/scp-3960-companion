@@ -75,13 +75,21 @@ jobs:
           set -euo pipefail
           archive="blender-${BLENDER_VERSION}-linux-x64.tar.xz"
           base_url="https://download.blender.org/release/Blender4.5"
-          curl --fail --location --retry 5 --retry-all-errors --retry-delay 3 \
-            --user-agent "SCP3960-CI/1.0" \
-            "${base_url}/${archive}" --output "${RUNNER_TEMP}/${archive}"
-          curl --fail --location --retry 5 --retry-all-errors --retry-delay 3 \
-            --user-agent "SCP3960-CI/1.0" \
-            "${base_url}/blender-${BLENDER_VERSION}.sha256" \
-            --output "${RUNNER_TEMP}/blender-${BLENDER_VERSION}.sha256"
+          fallback_base_url="https://mirror.clarkson.edu/blender/release/Blender${BLENDER_VERSION%.*}"
+          download_with_retry() {
+            curl --fail --location --retry 5 --retry-all-errors --retry-delay 3 \
+              --user-agent "SCP3960-CI/1.0" "$1" --output "$2"
+          }
+          if ! download_with_retry "${base_url}/${archive}" "${RUNNER_TEMP}/${archive}"; then
+            echo "::warning::Primary Blender download host failed; trying the Blender project's Clarkson mirror."
+            download_with_retry "${fallback_base_url}/${archive}" "${RUNNER_TEMP}/${archive}"
+          fi
+          if ! download_with_retry "${base_url}/blender-${BLENDER_VERSION}.sha256" \
+              "${RUNNER_TEMP}/blender-${BLENDER_VERSION}.sha256"; then
+            echo "::warning::Primary Blender checksum host failed; retrieving the checksum from the same official mirror."
+            download_with_retry "${fallback_base_url}/blender-${BLENDER_VERSION}.sha256" \
+              "${RUNNER_TEMP}/blender-${BLENDER_VERSION}.sha256"
+          fi
           expected_sha256="$(
             grep -F "${archive}" "${RUNNER_TEMP}/blender-${BLENDER_VERSION}.sha256" |
               grep -Eo '[[:xdigit:]]{64}' | head -n 1
@@ -203,13 +211,21 @@ jobs:
           set -euo pipefail
           archive="blender-${BLENDER_VERSION}-linux-x64.tar.xz"
           base_url="https://download.blender.org/release/Blender5.2"
-          curl --fail --location --retry 5 --retry-all-errors --retry-delay 3 \
-            --user-agent "SCP3960-CI/1.0" \
-            "${base_url}/${archive}" --output "${RUNNER_TEMP}/${archive}"
-          curl --fail --location --retry 5 --retry-all-errors --retry-delay 3 \
-            --user-agent "SCP3960-CI/1.0" \
-            "${base_url}/blender-${BLENDER_VERSION}.sha256" \
-            --output "${RUNNER_TEMP}/blender-${BLENDER_VERSION}.sha256"
+          fallback_base_url="https://mirror.clarkson.edu/blender/release/Blender${BLENDER_VERSION%.*}"
+          download_with_retry() {
+            curl --fail --location --retry 5 --retry-all-errors --retry-delay 3 \
+              --user-agent "SCP3960-CI/1.0" "$1" --output "$2"
+          }
+          if ! download_with_retry "${base_url}/${archive}" "${RUNNER_TEMP}/${archive}"; then
+            echo "::warning::Primary Blender download host failed; trying the Blender project's Clarkson mirror."
+            download_with_retry "${fallback_base_url}/${archive}" "${RUNNER_TEMP}/${archive}"
+          fi
+          if ! download_with_retry "${base_url}/blender-${BLENDER_VERSION}.sha256" \
+              "${RUNNER_TEMP}/blender-${BLENDER_VERSION}.sha256"; then
+            echo "::warning::Primary Blender checksum host failed; retrieving the checksum from the same official mirror."
+            download_with_retry "${fallback_base_url}/blender-${BLENDER_VERSION}.sha256" \
+              "${RUNNER_TEMP}/blender-${BLENDER_VERSION}.sha256"
+          fi
           expected_sha256="$(
             grep -F "${archive}" "${RUNNER_TEMP}/blender-${BLENDER_VERSION}.sha256" |
               grep -Eo '[[:xdigit:]]{64}' | head -n 1
