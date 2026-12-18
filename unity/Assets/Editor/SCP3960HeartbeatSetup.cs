@@ -1,5 +1,6 @@
 #if UNITY_EDITOR
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using UnityEditor;
@@ -22,8 +23,9 @@ namespace SCP3960.EditorTools
         private const string StateTrueName = "Heartbeat True";
         private const string HeartbeatParameter = "ControllerHeartbeat";
         private const string ClockObjectName = "__SCP3960_HeartbeatClock";
+        private const string GeneratedFolderName = "SCP3960_Generated";
         private const float HeartbeatPeriodSeconds = 0.5f;
-        private const float ClockEndValue = 0.000001f;
+        private const float ClockEndValue = 0.001f;
 
         [MenuItem("SCP-3960/Configure Controller Heartbeat")]
         private static void Configure()
@@ -34,15 +36,30 @@ namespace SCP3960.EditorTools
 
             if (descriptor == null)
             {
-                EditorUtility.DisplayDialog(
-                    "SCP-3960 Heartbeat",
-                    "Select the avatar root or one of its children before running this command.",
-                    "OK");
+                Fail(
+                    "Select the avatar root or one of its children before running this command.");
+                return;
+            }
+
+            Animator avatarAnimator = descriptor.GetComponentInParent<Animator>();
+            if (avatarAnimator == null)
+            {
+                Fail(
+                    "No Animator was found on the Avatar Descriptor object or one of its parents. " +
+                    "The generated clock must be inside the avatar Animator hierarchy.");
+                return;
+            }
+
+            VRCAvatarDescriptor.CustomAnimLayer[] descriptorLayers =
+                descriptor.baseAnimationLayers;
+            if (descriptorLayers == null)
+            {
+                Fail("The Avatar Descriptor has no playable-layer configuration.");
                 return;
             }
 
             int fxIndex = Array.FindIndex(
-                descriptor.baseAnimationLayers,
+                descriptorLayers,
                 layer => layer.type == VRCAvatarDescriptor.AnimLayerType.FX);
 
             if (fxIndex < 0)
@@ -52,7 +69,7 @@ namespace SCP3960.EditorTools
             }
 
             AnimatorController controller =
-                descriptor.baseAnimationLayers[fxIndex].animatorController as AnimatorController;
+                descriptorLayers[fxIndex].animatorController as AnimatorController;
 
             if (controller == null)
             {
@@ -73,30 +90,10 @@ namespace SCP3960.EditorTools
                 return;
             }
 
-            string directory = Path.GetDirectoryName(controllerPath);
-            if (string.IsNullOrEmpty(directory))
+            string controllerDirectory = Path.GetDirectoryName(controllerPath);
+            if (string.IsNullOrEmpty(controllerDirectory))
             {
                 Fail("Could not determine the FX controller's asset directory.");
-                return;
-            }
-
-            Undo.RecordObject(descriptor, "Configure SCP-3960 heartbeat");
-            Undo.RecordObject(controller, "Configure SCP-3960 heartbeat");
-
-            VRCExpressionParameters expressionParameters = EnsureExpressionParameters(
-                descriptor, directory);
-            if (expressionParameters == null)
-            {
-                return;
-            }
-
-            if (!EnsureBoolAnimatorParameter(controller, HeartbeatParameter))
-            {
-                return;
-            }
-
-            if (!EnsureBoolExpressionParameter(expressionParameters, HeartbeatParameter))
-            {
                 return;
             }
 
@@ -106,16 +103,40 @@ namespace SCP3960.EditorTools
                 return;
             }
 
-            AnimationClip falseClip = EnsureClockClip(
-                directory, "SCP3960_Heartbeat_False.anim",
-                clockObject.name, 0.0f, ClockEndValue);
-            AnimationClip trueClip = EnsureClockClip(
-                directory, "SCP3960_Heartbeat_True.anim",
-                clockObject.name, ClockEndValue, 0.0f);
-
-            if (falseClip == null || trueClip == null)
+            if (clockObject.transform != avatarAnimator.transform &&
+                !clockObject.transform.IsChildOf(avatarAnimator.transform))
             {
-                Fail("Could not create the heartbeat clock animation clips.");
+                Fail(
+                    "The heartbeat clock is outside the avatar Animator hierarchy. Move the " +
+                    "Avatar Descriptor onto the avatar root that also owns the Animator, then retry.");
+                return;
+            }
+
+            string clockPath = GetRelativeAnimationPath(
+                avatarAnimator.transform, clockObject.transform);
+            string generatedDirectory = EnsureGeneratedFolder(controllerDirectory);
+            if (string.IsNullOrEmpty(generatedDirectory))
+            {
+                return;
+            }
+
+            Undo.RecordObject(descriptor, "Configure SCP-3960 heartbeat");
+            Undo.RecordObject(controller, "Configure SCP-3960 heartbeat");
+
+            if (!EnsureBoolAnimatorParameter(controller, HeartbeatParameter))
+            {
+                return;
+            }
+
+            VRCExpressionParameters expressionParameters = EnsureExpressionParameters(
+                descriptor, controllerDirectory);
+            if (expressionParameters == null)
+            {
+                return;
+            }
+
+            if (!EnsureBoolExpressionParameter(expressionParameters, HeartbeatParameter))
+            {
                 return;
             }
 
@@ -144,12 +165,27 @@ namespace SCP3960.EditorTools
                 heartbeatLayer.stateMachine = stateMachine;
             }
 
-            // Reuse the generated states on reruns; do not remove or replace unrelated layers.
+            // Reuse only these namespaced states; leave other states/layers untouched.
             AnimatorState falseState = GetOrCreateState(stateMachine, StateFalseName);
             AnimatorState trueState = GetOrCreateState(stateMachine, StateTrueName);
-            AddSubAssetIfNeeded(falseState, controller);
-            AddSubAssetIfNeeded(trueState, controller);
+            AddSubAssetIfNeeded(falseState, stateMachine);
+            AddSubAssetIfNeeded(trueState, stateMachine);
 
+            AnimationClip falseClip = EnsureClockClip(
+                falseState, generatedDirectory, "SCP3960_Heartbeat_False.anim",
+                clockPath, 0.0f, ClockEndValue);
+            AnimationClip trueClip = EnsureClockClip(
+                trueState, generatedDirectory, "SCP3960_Heartbeat_True.anim",
+                clockPath, ClockEndValue, 0.0f);
+
+            if (falseClip == null || trueClip == null)
+            {
+                Fail("Could not create the heartbeat clock animation clips.");
+                return;
+            }
+
+            Undo.RecordObject(falseState, "Configure SCP-3960 false heartbeat state");
+            Undo.RecordObject(trueState, "Configure SCP-3960 true heartbeat state");
             falseState.motion = falseClip;
             trueState.motion = trueClip;
             falseState.writeDefaultValues = false;
@@ -168,8 +204,6 @@ namespace SCP3960.EditorTools
             // Preserve the existing FX controller and all its unrelated layers.
             descriptor.customizeAnimationLayers = true;
             descriptor.customExpressions = true;
-            VRCAvatarDescriptor.CustomAnimLayer[] descriptorLayers =
-                descriptor.baseAnimationLayers;
             descriptorLayers[fxIndex].animatorController = controller;
             descriptorLayers[fxIndex].isDefault = false;
             descriptorLayers[fxIndex].isEnabled = true;
@@ -184,9 +218,8 @@ namespace SCP3960.EditorTools
                 "SCP-3960 Heartbeat Configured",
                 "Added the ControllerHeartbeat Bool to the Expression Parameters and FX " +
                 "Animator. The generated layer alternates it every 0.5 seconds.\n\n" +
-                "Next: publish/build-test the avatar, confirm ControllerHeartbeat is included " +
-                "in the avatar's OSC output configuration, and verify it with scp3960-probe " +
-                "before enabling movement.",
+                "Next: build-test the avatar, confirm ControllerHeartbeat is emitted in OSC, " +
+                "and verify it with scp3960-probe before enabling movement.",
                 "OK");
         }
 
@@ -196,7 +229,14 @@ namespace SCP3960.EditorTools
             AnimatorState existing = stateMachine.states
                 .Select(child => child.state)
                 .FirstOrDefault(state => state != null && state.name == stateName);
-            return existing ?? stateMachine.AddState(stateName);
+
+            if (existing != null)
+            {
+                return existing;
+            }
+
+            Undo.RecordObject(stateMachine, "Create SCP-3960 heartbeat Animator state");
+            return stateMachine.AddState(stateName);
         }
 
         private static void AddHeartbeatDriver(AnimatorState state, bool value)
@@ -210,6 +250,7 @@ namespace SCP3960.EditorTools
                 driver = state.AddStateMachineBehaviour<VRCAvatarParameterDriver>();
             }
 
+            Undo.RecordObject(driver, "Configure SCP-3960 heartbeat parameter driver");
             driver.localOnly = true;
             driver.parameters.RemoveAll(parameter => parameter.name == HeartbeatParameter);
             driver.parameters.Add(new VRC_AvatarParameterDriver.Parameter
@@ -222,6 +263,8 @@ namespace SCP3960.EditorTools
 
         private static void EnsureTimedTransition(AnimatorState from, AnimatorState to)
         {
+            Undo.RecordObject(from, "Configure SCP-3960 heartbeat transition");
+
             foreach (AnimatorStateTransition existing in from.transitions
                          .Where(transition => transition.destinationState == to).ToArray())
             {
@@ -247,7 +290,7 @@ namespace SCP3960.EditorTools
             }
 
             string path = AssetDatabase.GenerateUniqueAssetPath(
-                directory + "/SCP3960_ExpressionParameters.asset");
+                directory.TrimEnd('/') + "/SCP3960_ExpressionParameters.asset");
             parameters = ScriptableObject.CreateInstance<VRCExpressionParameters>();
             AssetDatabase.CreateAsset(parameters, path);
             descriptor.expressionParameters = parameters;
@@ -259,6 +302,7 @@ namespace SCP3960.EditorTools
         {
             AnimatorControllerParameter existing =
                 controller.parameters.FirstOrDefault(parameter => parameter.name == name);
+
             if (existing != null)
             {
                 if (existing.type != AnimatorControllerParameterType.Bool)
@@ -292,7 +336,7 @@ namespace SCP3960.EditorTools
                     return false;
                 }
 
-                // The heartbeat is local controller telemetry, not a player-facing synced toggle.
+                // This is local controller telemetry, not a player-facing synced toggle.
                 existing.networkSynced = false;
                 existing.saved = false;
                 existingParameters[existingIndex] = existing;
@@ -320,6 +364,15 @@ namespace SCP3960.EditorTools
             Transform existing = avatarRoot.Find(ClockObjectName);
             if (existing != null)
             {
+                Component[] components = existing.GetComponents<Component>();
+                if (components.Length != 1 || existing.childCount != 0)
+                {
+                    Fail(
+                        "The existing " + ClockObjectName + " object is not an empty generated " +
+                        "marker. Rename that object before running the heartbeat setup.");
+                    return null;
+                }
+
                 return existing.gameObject;
             }
 
@@ -332,16 +385,88 @@ namespace SCP3960.EditorTools
             return clockObject;
         }
 
-        private static AnimationClip EnsureClockClip(
-            string directory, string fileName, string markerObjectName,
-            float startValue, float endValue)
+        private static string EnsureGeneratedFolder(string parentDirectory)
         {
-            string path = directory.TrimEnd('/') + "/" + fileName;
-            AnimationClip clip = AssetDatabase.LoadAssetAtPath<AnimationClip>(path);
+            string path = parentDirectory.TrimEnd('/') + "/" + GeneratedFolderName;
+            if (AssetDatabase.IsValidFolder(path))
+            {
+                return path;
+            }
+
+            if (AssetDatabase.LoadAssetAtPath<UnityEngine.Object>(path) != null)
+            {
+                Fail(
+                    "An asset already occupies the reserved generated folder path: " + path +
+                    ". Rename that asset and retry.");
+                return null;
+            }
+
+            string guid = AssetDatabase.CreateFolder(parentDirectory, GeneratedFolderName);
+            if (string.IsNullOrEmpty(guid) || !AssetDatabase.IsValidFolder(path))
+            {
+                Fail("Unity could not create the generated animation folder: " + path);
+                return null;
+            }
+
+            return path;
+        }
+
+        private static string GetRelativeAnimationPath(Transform root, Transform target)
+        {
+            var segments = new List<string>();
+            Transform current = target;
+
+            while (current != null && current != root)
+            {
+                segments.Add(current.name);
+                current = current.parent;
+            }
+
+            if (current != root)
+            {
+                throw new InvalidOperationException(
+                    "The heartbeat marker is not beneath the avatar Animator transform.");
+            }
+
+            segments.Reverse();
+            return string.Join("/", segments);
+        }
+
+        private static AnimationClip EnsureClockClip(
+            AnimatorState state,
+            string generatedDirectory,
+            string fileName,
+            string markerPath,
+            float startValue,
+            float endValue)
+        {
+            string expectedStem = Path.GetFileNameWithoutExtension(fileName);
+            AnimationClip clip = state.motion as AnimationClip;
+
+            // Reuse only a clip previously assigned to this generated state and stored in our
+            // reserved folder. Never overwrite an unrelated AnimationClip with a matching name.
+            if (clip != null)
+            {
+                string clipPath = AssetDatabase.GetAssetPath(clip).Replace('\\', '/');
+                string clipDirectory = Path.GetDirectoryName(clipPath);
+                string clipStem = Path.GetFileNameWithoutExtension(clipPath);
+                if (!string.Equals(
+                        clipDirectory, generatedDirectory, StringComparison.Ordinal) ||
+                    !clipStem.StartsWith(expectedStem, StringComparison.Ordinal))
+                {
+                    clip = null;
+                }
+            }
 
             if (clip == null)
             {
-                clip = new AnimationClip { name = Path.GetFileNameWithoutExtension(fileName) };
+                string path = generatedDirectory.TrimEnd('/') + "/" + fileName;
+                if (AssetDatabase.LoadAssetAtPath<UnityEngine.Object>(path) != null)
+                {
+                    path = AssetDatabase.GenerateUniqueAssetPath(path);
+                }
+
+                clip = new AnimationClip { name = Path.GetFileNameWithoutExtension(path) };
                 AssetDatabase.CreateAsset(clip, path);
             }
             else
@@ -352,7 +477,7 @@ namespace SCP3960.EditorTools
             clip.ClearCurves();
             clip.frameRate = 60.0f;
             clip.SetCurve(
-                markerObjectName,
+                markerPath,
                 typeof(Transform),
                 "m_LocalPosition.x",
                 new AnimationCurve(
@@ -365,6 +490,7 @@ namespace SCP3960.EditorTools
             settings.loopTime = false;
             AnimationUtility.SetAnimationClipSettings(clip, settings);
             EditorUtility.SetDirty(clip);
+            state.motion = clip;
             return clip;
         }
 
