@@ -28,7 +28,7 @@ RIGID_BONES = {
     "UpperLeg_R", "LowerLeg_R", "Foot_R",
 }
 REQUIRED_BONES = {
-    "Hips", "Spine", "Chest", "Neck", "Head",
+    "Hips", "Spine", "Chest", "Chest_Hatch", "Neck", "Head",
     "Shoulder_L", "UpperArm_L", "LowerArm_L", "Hand_L",
     "Shoulder_R", "UpperArm_R", "LowerArm_R", "Hand_R",
     "UpperLeg_L", "LowerLeg_L", "Foot_L",
@@ -202,19 +202,24 @@ def main() -> int:
             f"Cape chain totals={cape_weight_totals}; armature modifiers={len(cape_modifiers)}.",
         )
 
+    imported_hinge = rig.data.bones.get("Chest_Hatch") if rig is not None else None
+    imported_chest = rig.data.bones.get("Chest") if rig is not None else None
     door_parent_ok = (
         door is not None
         and rig is not None
         and door.parent == rig
         and door.parent_type == "BONE"
-        and door.parent_bone == "Chest"
+        and door.parent_bone == "Chest_Hatch"
+        and imported_hinge is not None
+        and imported_hinge.parent == imported_chest
     )
     check(
         "fbx_hatch_bone_parent",
         door_parent_ok,
         (
-            f"Parent type={door.parent_type if door else None}; "
-            f"parent bone={door.parent_bone if door else None}."
+            f"Door parent type={door.parent_type if door else None}; "
+            f"parent bone={door.parent_bone if door else None}; "
+            f"Chest_Hatch child of Chest={imported_hinge is not None and imported_hinge.parent == imported_chest}."
         ),
     )
     action_inventory = []
@@ -256,15 +261,15 @@ def main() -> int:
             ],
         })
 
-    door_animation = door.animation_data if door else None
-    door_action = door_animation.action if door_animation else None
-    door_nla_actions = [
+    rig_animation = rig.animation_data if rig else None
+    rig_action = rig_animation.action if rig_animation else None
+    rig_nla_actions = [
         strip.action
-        for track in (door_animation.nla_tracks if door_animation else [])
+        for track in (rig_animation.nla_tracks if rig_animation else [])
         for strip in track.strips
         if strip.action is not None
     ]
-    hatch_actions = ([door_action] if door_action is not None else []) + door_nla_actions
+    hatch_actions = ([rig_action] if rig_action is not None else []) + rig_nla_actions
     hatch_rotation_curves = [
         {
             "action": imported_action.name,
@@ -274,16 +279,17 @@ def main() -> int:
         }
         for imported_action in hatch_actions
         for curve in imported_action.fcurves
-        if curve.data_path.startswith("rotation_")
+        if "Chest_Hatch" in curve.data_path and curve.data_path.startswith("pose.bones")
+        and "rotation" in curve.data_path
     ]
     animated_rotation = bool(hatch_rotation_curves)
     check(
         "fbx_hatch_animation_imported",
         animated_rotation,
         (
-            f"Door action={door_action.name if door_action else None}; "
-            f"door NLA action count={len(door_nla_actions)}; "
-            f"door rotation curves={len(hatch_rotation_curves)}."
+            f"Armature action={rig_action.name if rig_action else None}; "
+            f"armature NLA action count={len(rig_nla_actions)}; "
+            f"Chest_Hatch rotation curves={len(hatch_rotation_curves)}."
         ),
     )
 

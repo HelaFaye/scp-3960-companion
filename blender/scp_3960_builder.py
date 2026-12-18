@@ -368,16 +368,19 @@ def make_chest_door(armor: bpy.types.Material, rig: bpy.types.Object) -> bpy.typ
     world_matrix = door.matrix_world.copy()
     door.parent = rig
     door.parent_type = "BONE"
-    door.parent_bone = "Chest"
+    door.parent_bone = "Chest_Hatch"
     door.matrix_world = world_matrix
 
-    # A simple 20-frame open/close action can be used to build the Unity hatch toggle.
-    door.rotation_euler.z = 0.0
-    door.keyframe_insert(data_path="rotation_euler", index=2, frame=1, group="Chest Hatch")
-    door.rotation_euler.z = math.radians(-82.0)
-    door.keyframe_insert(data_path="rotation_euler", index=2, frame=20, group="Chest Hatch")
-    door.rotation_euler.z = 0.0
-    door.keyframe_insert(data_path="rotation_euler", index=2, frame=40, group="Chest Hatch")
+    # Animate a dedicated hinge bone, not the mesh object's transform. This keeps
+    # the rotation on the armature action channel so FBX/Unity can preserve it.
+    hinge = rig.pose.bones["Chest_Hatch"]
+    hinge.rotation_mode = "XYZ"
+    hinge.rotation_euler.z = 0.0
+    hinge.keyframe_insert(data_path="rotation_euler", index=2, frame=1, group="Chest Hatch")
+    hinge.rotation_euler.z = math.radians(-82.0)
+    hinge.keyframe_insert(data_path="rotation_euler", index=2, frame=20, group="Chest Hatch")
+    hinge.rotation_euler.z = 0.0
+    hinge.keyframe_insert(data_path="rotation_euler", index=2, frame=40, group="Chest Hatch")
     return door
 
 
@@ -393,6 +396,7 @@ def build_armature() -> bpy.types.Object:
         ("Hips", None, (0.0, 0.0, 0.145), (0.0, 0.0, 0.168)),
         ("Spine", "Hips", (0.0, 0.0, 0.168), (0.0, 0.0, 0.195)),
         ("Chest", "Spine", (0.0, 0.0, 0.195), (0.0, 0.0, 0.235)),
+        ("Chest_Hatch", "Chest", (-0.026, -0.0235, 0.210), (-0.026, -0.0235, 0.230)),
         ("Neck", "Chest", (0.0, 0.0, 0.235), (0.0, 0.0, 0.252)),
         ("Head", "Neck", (0.0, 0.0, 0.252), (0.0, 0.0, 0.298)),
         ("Hood_Tip", "Head", (0.0, 0.004, 0.286), (0.0, 0.018, 0.309)),

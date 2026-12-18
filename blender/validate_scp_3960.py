@@ -36,6 +36,7 @@ REQUIRED_BONES = {
     "Hips",
     "Spine",
     "Chest",
+    "Chest_Hatch",
     "Neck",
     "Head",
     "Shoulder_L",
@@ -486,16 +487,24 @@ def run_validation() -> dict[str, Any]:
 
     hatch: dict[str, Any] = {}
     if door is not None and door.type == "MESH":
+        hinge = rig.pose.bones.get("Chest_Hatch") if rig is not None else None
+        chest_bone = rig.data.bones.get("Chest") if rig is not None else None
+        hinge_data = rig.data.bones.get("Chest_Hatch") if rig is not None else None
         parent_ok = (
             rig is not None
             and door.parent == rig
             and door.parent_type == "BONE"
-            and door.parent_bone == "Chest"
+            and door.parent_bone == "Chest_Hatch"
+            and hinge_data is not None
+            and hinge_data.parent == chest_bone
         )
         check(
             "hatch_hinge_parent",
             parent_ok,
-            f"Bone-parented to Chest: {parent_ok}; parent type={door.parent_type}; parent bone={door.parent_bone!r}.",
+            (
+                f"Door parent type={door.parent_type}; parent bone={door.parent_bone!r}; "
+                f"Chest_Hatch is a child of Chest: {hinge_data is not None and hinge_data.parent == chest_bone}."
+            ),
         )
 
         scene = bpy.context.scene
@@ -503,11 +512,12 @@ def run_validation() -> dict[str, Any]:
         angles: dict[str, float] = {}
         for label, frame in (("closed_start", 1), ("open_mid", 20), ("closed_end", 40)):
             scene.frame_set(frame)
-            angles[label] = float(door.rotation_euler.z)
+            angles[label] = float(hinge.rotation_euler.z) if hinge is not None else 0.0
 
         scene.frame_set(original_frame)
         hatch = {
-            "action": door.animation_data.action.name if door.animation_data and door.animation_data.action else None,
+            "action": rig.animation_data.action.name if rig is not None and rig.animation_data and rig.animation_data.action else None,
+            "hinge_bone": "Chest_Hatch",
             "rotation_z_radians": angles,
         }
         hatch_ok = (
