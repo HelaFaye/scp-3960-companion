@@ -6,6 +6,8 @@ An unofficial, fan-made implementation of a small SCP-3960-inspired companion av
 2. **VRChat avatar setup** — SDK3 / Avatar Dynamics configuration notes and the OSC parameter contract.
 3. **Python OSC controller** — bounded contact-reactive movement, a separate avatar heartbeat, exact-source IPv4 filtering, chatbox lines, and per-client configuration.
 4. **VexRock deployment** — native AArch64 installation as an unprivileged systemd user service, with read-only host preflight and explicit operator-controlled activation.
+5. **Unity heartbeat tooling** — a source-only Editor utility that adds a generated, local-only heartbeat FX layer without replacing unrelated avatar layers.
+6. **OSC verification** — a listen-only probe for the six avatar output parameters and alternating ControllerHeartbeat.
 
 The controller provides **near-field contact-reactive steering** from the avatar's three proximity receivers. It does not receive player world coordinates and is not a long-range player-tracking system. It does not bypass anti-cheat, modify the VRChat client, automate credentials, or bypass platform controls. Use only authorized official clients and accounts in accordance with VRChat's current rules.
 
@@ -29,7 +31,13 @@ python -m unittest discover -s tests -v
 scp3960 --config config/example.json --dry-run
 ~~~
 
-Run live only after the avatar OSC contract is configured and verified:
+Run the read-only avatar output probe after publishing/building the avatar and configuring the expected OSC output parameters. Stop the live controller first because both listen on UDP 9001:
+
+~~~bash
+scp3960-probe --listen-host 127.0.0.1 --port 9001 --allowed-sender 127.0.0.1 --duration 15
+~~~
+
+Then run live only after the probe passes and the avatar OSC contract is configured and verified:
 
 ~~~bash
 scp3960 --config config/example.json
@@ -62,12 +70,13 @@ The installer creates a per-user virtual environment, preserves an existing conf
 
 ~~~text
 blender/                  Procedural model and rig builder
+unity/                    Unity Editor source overlay (not a full Unity project)
 config/                   Desktop and VexRock example configurations
 deploy/vexrock/           systemd user service
 scripts/                  Host preflight and user-service installer
-src/scp3960/              OSC state machine, config validation, CLI/runtime
+src/scp3960/              OSC state machine, config validation, CLI/runtime, read-only probe
 tests/                    Config, controller, UDP protocol and deployment tests
-docs/                     Avatar integration, architecture and edge deployment
+docs/                     Avatar integration, OSC verification, architecture and edge deployment
 .github/workflows/        Python, Blender syntax and deployment-script CI
 ~~~
 
