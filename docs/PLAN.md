@@ -42,7 +42,7 @@ A small (target height 0.310 m) dark hooded mechanical companion avatar, plus a 
 - The Blender builder has not been executed in Blender or checked for evaluated bounds, topology, deformations, or a valid FBX.
 - The Unity project, Animator Controllers, VRC Avatar Descriptor, Contacts, PhysBones, and uploaded avatar do not exist yet.
 - The OSC transport has not been tested against a real VRChat client.
-- GitHub Actions runner allocation is functioning again. Exact PR-head CI run [50212737322](https://github.com/HelaFaye/scp-3960-companion/actions/runs/50212737322) passed all four Python versions (3.10–3.13), with 28 tests per version. Subsequent commits extend the Unity heartbeat helper with a read-only asset validator and update the AGENTS/roadmap/procedures; inspect the newest exact-head CI result before merge. The Python workflow does not compile Unity C#.
+- GitHub Actions runner allocation is functioning again. Latest exact PR-head CI run [50214596045](https://github.com/HelaFaye/scp-3960-companion/actions/runs/50214596045) passed all four Python versions (3.10–3.13), with 28 tests per version. The workflow now uses actions/checkout@v7 and actions/setup-python@v7 (Node 24); the job logs contain no Node 20 deprecation or other warnings. The Python workflow does not compile Unity C#.
 - Waydroid, ARM64 Android client compatibility, MI50 rendering, memory use, concurrency, and thermals are all unverified.
 
 ### Code-level issue to resolve before live control
@@ -372,3 +372,11 @@ These source-level checks do not compile the C# helper. This repository has no c
 - The original full implementation roadmap was restored from its last intact Git revision after the document had been accidentally replaced with a progress-log copy. The distinction is restored: docs/PLAN.md is the roadmap; docs/PROGRESS.md is the chronological record.
 - Official docs were rechecked on 2026-12-18: VRChat SDK 3.10.7 remains on Unity 2022.3; supported Unity is 2022.3.22f1; Avatar Parameter Driver state behaviors run on state entry, with documented guidance to allow at least 0.02 seconds across the state and adjacent transitions; the generated period is 0.5 seconds. OSC outputs are change-driven. Build & Test supports OSC but does not persist generated config files; published avatars use per-avatar local config when present, otherwise a default config is generated.
 - Exact C# compilation, Animator preview, invocation of the new Unity validator, Build & Test, and real one-client OSC remain unverified. The execution environment does not contain Unity/Unity Hub or a C# compiler, and this repository does not contain a complete VCC project or SDK package cache.
+
+## 11. Final Node 24 CI action update — 2026-12-18
+
+- Updated the existing single CI workflow to use actions/checkout@v7 and actions/setup-python@v7, replacing the previous v4/v5 action pins that generated Node 20 deprecation warnings on the current hosted runners.
+- Upstream sources reviewed: [actions/checkout v7.0.1](https://github.com/actions/checkout/releases/tag/v7.0.1) and [actions/setup-python v7.1.0](https://github.com/actions/setup-python/releases/tag/v7.1.0). Their action metadata declares the Node 24 runtime. The workflow stayed on one existing push/PR workflow; no duplicate workflow was added.
+- Exact PR-head run [50214596045](https://github.com/HelaFaye/scp-3960-companion/actions/runs/50214596045) completed successfully on Python 3.10, 3.11, 3.12, and 3.13. Each job ran 28 tests (112 successful test executions) and passed package installation, both JSON config checks, controller dry-run, probe CLI, Python compileall, Blender Python syntax compilation, VexRock deployment fixtures, and whitespace checks.
+- The job logs contained zero Node 20 deprecation warnings and no other warnings. This resolves the observed action-runtime deprecation on this workflow.
+- This CI run is the Python/host validation gate only; it does not compile or run the Unity C# helper. The VCC project, Unity Editor compile, read-only asset validator invocation, avatar Build & Test, and actual VRChat client OSC output remain outstanding manual integration gates.
