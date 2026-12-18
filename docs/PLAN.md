@@ -303,7 +303,7 @@ Controller hardening (Phase 1) and Blender verification (Phase 2) can proceed in
 ## 6. Immediate next actions
 
 1. **Enable the Unity Editor CI gate:** create a Personal `.ulf` license in Unity Hub and add `UNITY_LICENSE`, `UNITY_EMAIL`, and `UNITY_PASSWORD` as repository Actions secrets, or add Professional `UNITY_EMAIL`, `UNITY_PASSWORD`, and `UNITY_SERIAL`. Never commit or share the secret values.
-2. **Run the exact Blender FBX through Unity CI:** confirm the `unity-editor-import` job is no longer skipped, then inspect its Unity 2022.3.22f1 EditMode result and `unity-ci-import-report.json` artifact.
+2. **Launch Unity CI manually:** open **Actions → CI → Run workflow**, select `fix/unity-importer-temporary-animator`, and run it. Confirm the `unity-editor-import` job is no longer skipped, then inspect its Unity 2022.3.22f1 EditMode result and `unity-ci-import-report.json` artifact.
 3. **Open the production VCC project:** use Unity 2022.3.22f1 / VRChat SDK 3.10.7, copy both production Editor tools and the approved FBX into `Assets/`, inspect Configure Avatar/T-pose/material appearance, then configure and validate the heartbeat FX tool.
 4. **Inspect materials and avatar assembly:** compare imported albedo/metallic/smoothness/emission against Blender, create the VRC Avatar Descriptor and viewpoint, and run a local SDK Build & Test.
 5. **Run `scp3960-probe` against one Build & Test avatar:** use the default-generated OSC config for a local test; verify all six output types and heartbeat alternation before enabling movement.

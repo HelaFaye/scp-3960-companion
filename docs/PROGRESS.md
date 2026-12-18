@@ -167,3 +167,9 @@
 - GameCI Personal activation requires a locally generated `.ulf` and repository Actions secrets `UNITY_LICENSE`, `UNITY_EMAIL`, and `UNITY_PASSWORD`; Professional activation uses `UNITY_EMAIL`, `UNITY_PASSWORD`, and `UNITY_SERIAL`. No credential or license file is handled or included by this session. References: https://game.ci/docs/github/activation/ and https://game.ci/docs/github/test-runner/.
 - Unity's 2022.3 API documents that `CreateFromThisModel` also adds an Animator component to the generated model root, so the temporary Animator fallback is defensive rather than expected for this configured import path: https://docs.unity.cn/2022.3/Documentation/ScriptReference/ModelImporterAvatarSetup.CreateFromThisModel.html.
 - This harness and its CI have been added but have not yet run in Unity. It will provide the first direct Unity Editor compiler, ModelImporter, AvatarBuilder, and imported-FBX acceptance when a supported license secret is configured. The standard unlicensed Python/Blender jobs do not substitute for that run.
+
+
+### Manual Unity Editor CI dispatch
+
+- Added the `workflow_dispatch` trigger to `.github/workflows/ci.yml`. After the repository owner adds a Unity Personal `UNITY_LICENSE` secret or Professional `UNITY_SERIAL` secret (and the associated email/password secrets), they can run **Actions → CI → Run workflow** against the importer branch without creating a new commit.
+- The license-check step still runs first and the Unity Editor job remains skipped when the required secret is absent. Manual dispatch does not weaken or bypass the licensing gate.
