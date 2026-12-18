@@ -1,7 +1,8 @@
 # Implementation Plan
 
 **Status:** prototype roadmap  
-**Last reviewed:** 2026-12-18  
+**Last reviewed:** 2026-12-18
+
 **Target:** one verified SCP-3960-inspired VRChat avatar and one reliable local OSC controller first; edge deployment and multiple instances only after that baseline passes.
 
 This plan deliberately separates source-code checks, Blender/Unity validation, live VRChat integration, and hardware qualification. Passing one layer does not imply that a later layer works.
