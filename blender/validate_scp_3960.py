@@ -17,7 +17,6 @@ from pathlib import Path
 from typing import Any
 
 import bpy
-from mathutils import Vector
 
 TARGET_HEIGHT_M = 0.310
 HEIGHT_TOLERANCE_M = 0.002
@@ -108,13 +107,18 @@ def armature_weight_report(obj: bpy.types.Object, rig: bpy.types.Object) -> dict
     unweighted_vertices = 0
     weight_sum_min = math.inf
     weight_sum_max = 0.0
+    group_weight_totals: dict[str, float] = {name: 0.0 for name in group_names}
 
     for vertex in obj.data.vertices:
-        total = sum(
-            assignment.weight
-            for assignment in vertex.groups
-            if assignment.group < len(obj.vertex_groups)
-        )
+        total = 0.0
+        for assignment in vertex.groups:
+            if assignment.group >= len(obj.vertex_groups):
+                continue
+            group_name = obj.vertex_groups[assignment.group].name
+            total += assignment.weight
+            group_weight_totals[group_name] = (
+                group_weight_totals.get(group_name, 0.0) + assignment.weight
+            )
         if total > 1e-6:
             assigned_vertices += 1
             weight_sum_min = min(weight_sum_min, total)
@@ -125,6 +129,9 @@ def armature_weight_report(obj: bpy.types.Object, rig: bpy.types.Object) -> dict
     if assigned_vertices == 0:
         weight_sum_min = 0.0
 
+    weighted_group_names = sorted(
+        name for name, total in group_weight_totals.items() if total > 1e-6
+    )
     return {
         "parent_is_rig": obj.parent == rig,
         "armature_modifier_count": len(armature_modifiers),
@@ -134,6 +141,11 @@ def armature_weight_report(obj: bpy.types.Object, rig: bpy.types.Object) -> dict
         "minimum_assigned_weight_sum": float(weight_sum_min),
         "maximum_assigned_weight_sum": float(weight_sum_max),
         "cape_chain_groups": sorted(group_names.intersection({"Cape_01", "Cape_02", "Cape_03"})),
+        "weighted_bone_groups": weighted_group_names,
+        "cape_chain_weight_totals": {
+            name: group_weight_totals.get(name, 0.0)
+            for name in ("Cape_01", "Cape_02", "Cape_03")
+        },
     }
 
 
@@ -202,11 +214,15 @@ def run_validation() -> dict[str, Any]:
                 ),
             )
 
-        cape_groups = set(weights.get("cape", {}).get("cape_chain_groups", []))
+        cape_report = weights.get("cape", {})
+        cape_groups = set(cape_report.get("weighted_bone_groups", []))
+        required_cape_groups = {"Cape_01", "Cape_02", "Cape_03"}
+        weighted_cape_groups = cape_groups.intersection(required_cape_groups)
         check(
             "cape_chain_weights",
-            cape_groups == {"Cape_01", "Cape_02", "Cape_03"},
-            "Cape chain vertex groups present: " + (", ".join(sorted(cape_groups)) or "none."),
+            weighted_cape_groups == required_cape_groups,
+            "Cape chain groups with nonzero assigned weights: " +
+            (", ".join(sorted(weighted_cape_groups)) or "none."),
         )
 
     hatch: dict[str, Any] = {}
@@ -283,6 +299,10 @@ def main() -> int:
     args = parse_args()
     report_path = Path(args.report_json).expanduser().resolve()
     blend_path = Path(args.save_blend).expanduser().resolve() if args.save_blend else None
+
+    if blend_path is not None and blend_path == report_path:
+        print("The JSON report and .blend output must use different paths.", file=sys.stderr)
+        return 2
 
     output_paths = [report_path] + ([blend_path] if blend_path else [])
     existing = [str(path) for path in output_paths if path.exists()]
