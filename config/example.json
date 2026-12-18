@@ -1,0 +1,17 @@
+{
+  "bots": [
+    {
+      "unit_id": "SCP-3960-01",
+      "target_host": "127.0.0.1",
+      "vrc_in_port": 9000,
+      "vrc_out_port": 9001,
+      "listen_host": "127.0.0.1",
+      "stop_threshold": 0.72,
+      "sensor_timeout_s": 1.0,
+      "chat_cooldown_s": 4.5,
+      "idle_scan_look": 0.18,
+      "max_forward": 0.85,
+      "traits": ["Loyal", "Curious", "Focused", "Tenacious", "Calm"]
+    }
+  ]
+}
