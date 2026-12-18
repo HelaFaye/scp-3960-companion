@@ -15,7 +15,7 @@ The controller provides **near-field contact-reactive steering** from the avatar
 
 **Prototype; deployment files are present, but no Orange Pi / MI50 / Waydroid / live VRChat qualification is claimed.**
 
-The Python package and tests are in the active CI matrix. The Blender script has passed Python syntax compilation but has not been executed in Blender. The model's measured dimensions, rig, FBX, Unity import, Humanoid mapping, Contacts, PhysBones, avatar upload, and OSC operation with a real VRChat client remain unverified.
+The Python package and tests are in the active CI matrix. The Unity source overlay now includes an Editor utility to configure and read-only validate the generated heartbeat FX layer, but it has not yet been compiled or run in the pinned VCC project. The Blender script has passed Python syntax compilation but has not been executed in Blender. The model's measured dimensions, rig, FBX, Unity import, Humanoid mapping, Contacts, PhysBones, avatar Build & Test, upload, and OSC operation with a real VRChat client remain unverified.
 
 VexRock (HelaFaye/OrangePi5P-Gaming-Armbian) currently has diagnostics and Armbian build work in progress. The pinned desktop/kernel baseline and image customization are in open, stacked PRs #10 and #9; the VexRock main branch does not yet contain a bootable image build. The service described here is intended for a provisioned AArch64 Armbian system and does not assume those PRs have merged.
 
@@ -77,6 +77,7 @@ scripts/                  Host preflight and user-service installer
 src/scp3960/              OSC state machine, config validation, CLI/runtime, read-only probe
 tests/                    Config, controller, UDP protocol and deployment tests
 docs/                     Avatar integration, OSC verification, architecture and edge deployment
+AGENTS.md                 Repository-wide contributor/agent instructions
 .github/workflows/        Python, Blender syntax and deployment-script CI
 ~~~
 
