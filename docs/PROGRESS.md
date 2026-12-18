@@ -24,7 +24,7 @@
 ## Validation state
 
 - The prior main-branch CI run 50206561109 attempt 2 passed on Python 3.10, 3.11, 3.12, and 3.13; it ran 13 tests per Python version plus package install, CLI dry-run, and Blender Python syntax compilation.
-- New feature-branch tests and deployment-script checks have not yet run in CI. Do not call this branch green until its exact-head Actions run completes.
+- Exact-head CI run [50210600476](https://github.com/HelaFaye/scp-3960-companion/actions/runs/50210600476) passed on Python 3.10–3.13. Each matrix job ran 20 unit/protocol tests, passed package installation, both JSON config validations, CLI dry-run, Blender syntax compilation, shell syntax checks, and the VexRock preflight/deployment fixture.
 - The host preflight script is read-only, but it has not yet been run on an Orange Pi.
 - The installer and systemd user unit have not been exercised on Armbian. The service remains opt-in and is not automatically enabled or started.
 - No real VRChat client, avatar heartbeat, Contact receiver, Waydroid network path, Blender build, Unity project, MI50 rendering, or hardware workload has been validated.

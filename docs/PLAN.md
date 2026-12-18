@@ -304,7 +304,7 @@ Controller hardening (Phase 1) and Blender verification (Phase 2) can proceed in
 5. **Validate a single desktop client:** calibrate Contact volumes and test stop behavior, lost heartbeat, missed Contact events, and shutdown.
 6. **Deploy on an actual Armbian/VexRock board:** verify package installation and the user service, then qualify Waydroid networking only if an official client environment is supported.
 
-The next milestone is **green CI for the VexRock branch plus one real avatar/client integration check**. Orange Pi, Waydroid, GPU, and multi-client qualification remain subsequent gates.
+The VexRock branch has a green CI baseline. The next milestone is one real avatar/client integration check, followed by installation and qualification on an actual Orange Pi. Waydroid, GPU, and multi-client qualification remain subsequent gates.
 
 
 ## 7. VexRock-targeted implementation update — 2026-12-17
@@ -319,6 +319,6 @@ Implementation on branch `feat/vexrock-arm64-runtime`:
 - Add localhost UDP tests, VexRock host preflight, an AArch64 per-user systemd service, and an installer that preserves an existing config and does not enable or start the service.
 - Update avatar setup, architecture, edge-deployment and README documentation with the heartbeat and platform limitations.
 
-The exact-head CI run for this branch is still required before these files are considered passing. No installer has been run on the Orange Pi, no actual systemd service has been enabled, no avatar heartbeat has been validated in VRChat, and no hardware claim is made.
+The exact-head CI run [50210600476](https://github.com/HelaFaye/scp-3960-companion/actions/runs/50210600476) passed all four Python matrix jobs; each ran 20 unit/protocol tests and passed the deployment fixture. No installer has been run on the Orange Pi, no actual systemd service has been enabled, no avatar heartbeat has been validated in VRChat, and no hardware claim is made.
 
 Residual protocol constraint: the heartbeat shows that avatar parameter output is still alive; it does not acknowledge each Contact state-change packet. A lost contact-exit update may leave a latched value active until the avatar emits another change. This is a supervised prototype limitation, not a safety-certified control solution.
