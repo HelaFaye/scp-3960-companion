@@ -523,13 +523,18 @@ def build_character() -> None:
         metallic=0.0,
         roughness=0.95,
     )
+    void_shader = void.node_tree.nodes.get("Principled BSDF")
+    if void_shader is not None and "Specular IOR Level" in void_shader.inputs:
+        # Suppress broad specular reflection so the face remains a true void,
+        # rather than washing to grey under the preview/key lights.
+        void_shader.inputs["Specular IOR Level"].default_value = 0.015
     eye = create_material(
         "Mat_Eye_Glow",
         EYE_COLOR_HEX,
         metallic=0.0,
         roughness=0.20,
         emission_hex=EYE_COLOR_HEX,
-        emission_strength=4.5,
+        emission_strength=0.85,
     )
     rune = create_material(
         "Mat_Thaumaturgic_Runes",
@@ -537,7 +542,7 @@ def build_character() -> None:
         metallic=0.0,
         roughness=0.25,
         emission_hex=EYE_COLOR_HEX,
-        emission_strength=3.0,
+        emission_strength=0.90,
     )
 
     body_parts: list[bpy.types.Object] = [
