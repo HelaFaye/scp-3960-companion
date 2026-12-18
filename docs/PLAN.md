@@ -1,0 +1,305 @@
+# Implementation Plan
+
+**Status:** prototype roadmap  
+**Last reviewed:** 2026-12-17  
+**Target:** one verified SCP-3960-inspired VRChat avatar and one reliable local OSC controller first; edge deployment and multiple instances only after that baseline passes.
+
+This plan deliberately separates source-code checks, Blender/Unity validation, live VRChat integration, and hardware qualification. Passing one layer does not imply that a later layer works.
+
+## 1. Product definition
+
+### Deliverable
+
+A small (target height 0.310 m) dark hooded mechanical companion avatar, plus a local controller that can react to its own VRChat Contact Receiver parameters, approach/follow a companion at a bounded pace, stop at a configured proximity threshold, respond to head pats and chest-hatch changes, and emit flat chatbox dialogue.
+
+### Workstreams
+
+1. **Character asset:** procedural Blender source, rig, materials, hatch animation, exportable FBX.
+2. **VRChat avatar:** Unity project, Humanoid mapping, FX Animator, Contacts, PhysBones, and OSC parameter configuration.
+3. **Controller:** Python package, OSC transport, safe movement state machine, configuration, offline and local integration tests.
+4. **Edge research:** official Android/Waydroid compatibility and RK3588/MI50 graphics and resource measurements. This is a later investigation, not a delivery assumption.
+
+### Explicit non-goals for the first release
+
+- No anti-cheat bypass, modified client, APK patching, process injection, or automation intended to evade platform controls.
+- No unattended public-world bot fleet. All first live tests are operator-supervised and use authorized client/account configurations.
+- No remote OSC listener exposed to the public network.
+- No claim that 4–5 clients, 240×160 at 15 FPS, a particular renderer, or a given per-client RAM/VRAM budget will work until measured.
+- No LLM or TTS integration in the initial controller. Chatbox text and the optional VRChat chatbox sound flag are not speech synthesis.
+- No bundling of generated reference renders until the actual image files and their redistribution terms are available and recorded.
+
+## 2. Current baseline and blockers
+
+### Implemented in the repository
+
+- Procedural Blender builder for hood, cape, segmented armor, spherical joints, glowing eyes, rune cavity, armature, and chest-hatch action.
+- Python configuration loader, follower decision logic, OSC sender/listener adapter, CLI and dry-run mode.
+- Unit tests for configuration validation, bounded movement, stale data, head-pat edge handling, and chatbox formatting.
+- Avatar setup and edge-deployment notes, attribution and initial license notice.
+
+### Not yet demonstrated
+
+- The Blender builder has not been executed in Blender or checked for evaluated bounds, topology, deformations, or a valid FBX.
+- The Unity project, Animator Controllers, VRC Avatar Descriptor, Contacts, PhysBones, and uploaded avatar do not exist yet.
+- The OSC transport has not been tested against a real VRChat client.
+- The GitHub Actions workflow currently fails before job steps appear in the Actions API. Treat CI as unverified until the runner produces normal step records and a green run.
+- Waydroid, ARM64 Android client compatibility, MI50 rendering, memory use, concurrency, and thermals are all unverified.
+
+### Code-level issue to resolve before live control
+
+The current controller uses a **single shared timestamp** for all three proximity values. Any one sensor update refreshes the timestamp for all sensors. A still-updating left sensor could therefore keep an old nonzero front value alive. Replace this with per-channel freshness and stale-value neutralization, after confirming the actual update cadence of VRChat's OSC Contact Receiver output. A stale nonzero channel must not continue to command movement.
+
+## 3. Version and integration constraints
+
+Pin versions in the project and revisit them only through a deliberate update.
+
+| Component | Initial target | Basis |
+|---|---|---|
+| Blender baseline | 4.5 LTS | Active LTS with support through July 2027 |
+| Blender forward compatibility | 5.2 LTS | Active LTS with support through July 2028 |
+| Unity Editor for VRChat | 2022.3.22f1 | VRChat's current supported Unity version at plan review |
+| VRChat SDK | 3.10.7 baseline | Released 2026-12-04; its release note says it remains on Unity 2022.3 and warns not to upgrade the project to Unity 6 |
+| Python | 3.10+ | Current package declaration; retain 3.10–3.13 CI coverage unless a dependency forces a change |
+
+Use VRChat Creator Companion to create and maintain the avatar project. Do not upgrade the avatar project to Unity 6 while VRChat's current supported version page says otherwise. Record the exact VCC package versions used for the first working Unity build.
+
+References:
+- [Blender active LTS releases](https://www.blender.org/download/lts/)
+- [Blender 4.5 LTS support window](https://www.blender.org/releases/4-5/)
+- [VRChat current Unity version](https://creators.vrchat.com/sdk/upgrade/current-unity-version/)
+- [VRChat SDK releases](https://creators.vrchat.com/releases/)
+- [VRChat OSC as Input Controller](https://docs.vrchat.com/docs/osc-as-input-controller)
+- [VRChat OSC Avatar Parameters](https://docs.vrchat.com/docs/osc-avatar-parameters)
+- [VRChat Contacts](https://creators.vrchat.com/common-components/contacts/)
+- [VRChat PhysBones](https://creators.vrchat.com/common-components/physbones/)
+
+## 4. Ordered implementation phases
+
+### Phase 0 — Establish a trustworthy CI and repository baseline
+
+**Priority:** P0 · **Blocks all later acceptance**
+
+Tasks:
+- Diagnose why recent Actions runs terminate with failed jobs but no step records/logs. Confirm repository Actions permissions, runner allocation, workflow parsing, and action availability before changing product code to explain an infrastructure failure.
+- Run a minimum single-job CI workflow first. Once it completes with normal step logs, restore the Python 3.10–3.13 matrix.
+- Make CI install the package from `pyproject.toml`, run all unit tests, execute the CLI dry run, and compile the Blender script.
+- Add static checks for formatting/imports and JSON configuration validity.
+- Add a separate Blender headless job or manually invoked workflow for the supported Blender LTS versions; do not make a heavyweight Blender download a prerequisite for every small documentation change.
+- Keep generated .blend, .fbx, Unity Library, cache, and build outputs out of normal source commits unless an asset is intentionally approved for distribution.
+
+**Acceptance gate:**
+- A push produces a completed green workflow with visible job steps.
+- Every Python matrix version installs the package, passes all unit tests, and completes the dry run.
+- The Blender script passes syntax checks; later phases add actual Blender execution.
+- CI failure reports are diagnosable from job logs.
+
+### Phase 1 — Make the Python controller safe and deterministic
+
+**Priority:** P0 · **Must pass before any live test**
+
+Tasks:
+- Replace shared proximity freshness with per-sensor timestamps and explicit stale-value behavior. Validate whether the VRChat sender emits periodic values or only value changes. Do not treat an unchanging zero as a lost connection; do expire a stale nonzero value to zero.
+- Add unit tests where only one sensor updates, where one sensor becomes stale while another remains active, where a contact exit packet is lost, and where all sensors are silent.
+- Add configurable deadband/hysteresis around stop and follow thresholds so noisy proximity values do not cause repeated start/stop oscillation.
+- Make all movement outputs finite and bounded to the official OSC axis range. Preserve neutral values on hold, stale data, disabled following, exceptions, and shutdown.
+- Add an explicit operator stop/disable control and make the process report its active mode and last sensor update.
+- Harden the UDP listener: restrict accepted sender addresses, keep loopback as the default, and require an explicit allowlist when binding to a non-loopback interface for a container. Document the exact allowed sender and firewall rule.
+- Handle bind failures, send failures, listener startup rollback, and shutdown exceptions without leaving other bots or listeners running.
+- Add protocol-level local UDP tests with a fake VRChat endpoint. Keep these tests independent of a real VRChat login/session.
+- Validate OSC argument types and message lengths before state changes.
+- Add a testable timing model for chat rate limiting and the 50 ms control loop.
+
+**Acceptance gate:**
+- Stale nonzero sensor data can never keep a movement command active beyond the configured timeout.
+- Every stop path sends `/input/Vertical=0`, `/input/Horizontal=0`, and `/input/LookHorizontal=0`.
+- Non-loopback listener mode refuses to start without a narrow sender allowlist.
+- Repeated, malformed, NaN, infinite, and out-of-range sensor inputs are tested.
+- Local UDP tests prove the configured OSC addresses and data types reach the intended bot only.
+
+### Phase 2 — Execute and correct the Blender model builder
+
+**Priority:** P0 · **First visual milestone**
+
+Tasks:
+- Run the builder headlessly and interactively on Blender 4.5 LTS. Then run the same smoke tests on Blender 5.2 LTS.
+- Add a build mode that does not delete a user's scene by surprise (explicit scene-reset confirmation/flag or a dedicated clean file workflow).
+- Generate a machine-readable build report containing object names, mesh counts, material values, rig bones, and evaluated world-space bounds.
+- Measure the complete evaluated character height and verify the 0.310 m target. If the exact target is not met, fix the geometry rather than scaling the exported avatar blindly.
+- Compare each material's base color, metallic, roughness, and emission against the handoff specification.
+- Inspect eye placement, shadowed face void, hood point, cape drape, boots, spherical joints, rods, and chest cutaway from front/side/rear/top/bottom views.
+- Ensure the cutaway is visibly hollow and contains rune geometry only: no accidental cables, internal wires, or power-source meshes.
+- Add deterministic camera/light/render setup for preview images. Do not use reference image filenames as source assets when their files are not present.
+- Add headless assertions for required objects, materials, bones, hatch action, and expected dimensions.
+
+**Acceptance gate:**
+- Blender 4.5 LTS and 5.2 LTS both run the builder without exceptions.
+- The build report confirms target height within a documented tolerance.
+- Preview renders show the specified silhouette and the chest interior.
+- All named materials and expected material channels match the specification.
+- The scene contains no unintended objects or conventional power/wiring geometry in the chest cavity.
+
+### Phase 3 — Correct the mechanical rig and export pipeline
+
+**Priority:** P0 · **Required before Unity import**
+
+Tasks:
+- Review the current whole-body auto-weighted mesh. Mechanical polycarbonate armor should not deform like skin across joint boundaries.
+- Prefer rigid bone parenting or explicit per-part vertex groups for chest, pelvis, bracers, greaves, boots, joints, rods, and head components. Reserve deforming chains for the cape and any genuinely flexible fabric.
+- Confirm left/right bone orientation and names; correct the A-pose toward a Humanoid-compatible T-pose while preserving the character's compact design.
+- Test elbow, shoulder, hip, and knee articulation at representative angles. Check for gaps, intersections, detached rods, and armor distortion.
+- Verify cape weights and the `Cape_01`–`Cape_03` chain. Add collision checks for legs and floor.
+- Verify the chest door origin is at the hinge, its parent is the Chest bone, and its animation opens and closes without moving the chest shell.
+- Export FBX through a reproducible Blender operator/script. Export the armature and its intended children, apply the required transforms, and omit leaf bones.
+- Store a test FBX as a CI artifact for inspection before deciding whether to commit a binary export.
+
+**Acceptance gate:**
+- Test poses pass without armor tearing or cross-joint weight bleed.
+- Cape and hood chains behave independently of rigid armor.
+- The hatch action produces a correct closed-open-closed sequence.
+- FBX imports into a clean Unity test project with expected object names, scale, and armature hierarchy.
+
+### Phase 4 — Build a minimal, version-pinned Unity avatar project
+
+**Priority:** P1 · **Depends on Phases 2–3**
+
+Tasks:
+- Create a Unity avatar project using VRChat Creator Companion and Unity 2022.3.22f1.
+- Record VRChat SDK 3.10.7 and all required package versions. Keep Unity packages and generated assets reproducible without committing user credentials or Unity cache directories.
+- Add Unity-specific ignore rules for Library, Temp, Obj, Logs, Builds, UserSettings, and local credential/config files.
+- Import the approved FBX and preserve material PBR/emission values.
+- Configure the Humanoid avatar mapping. Keep cape/hood auxiliary bones outside the Humanoid mapping.
+- Create FX Animator assets for `HoodWiggle` and `ChestHatchOpen`, with explicit defaults and transitions.
+- Add the VRC Avatar Descriptor, viewpoint, expression parameters only where needed, and a minimal avatar menu only if it improves testability.
+- Keep avatar-specific source and package manifests in a stable directory; do not check in personal upload credentials.
+
+**Acceptance gate:**
+- Unity imports the FBX without missing scripts, missing materials, or rig errors.
+- Avatar Definition / Humanoid validation passes.
+- Viewpoint aligns with the face after coordinate conversion.
+- Animator parameters drive hood wiggle and chest hatch reliably.
+- A local SDK Build & Test avatar loads without errors.
+
+### Phase 5 — Calibrate Avatar Dynamics and the OSC contract
+
+**Priority:** P1 · **Depends on Phase 4**
+
+Tasks:
+- Create Contact Receivers for front, left, right proximity and head-pat events. Use Float parameters for Proximity and Bool parameters for constant contact.
+- Treat the raw handoff offsets/radii as untrusted starting notes, not values to copy. The specified front/side offsets and 1.8–2.0 m radii are far larger than a 0.310 m character. Derive contact geometry from actual evaluated mesh bounds and test sender-avatar dimensions.
+- Confirm which avatar parameters are sent to OSC output and which parameter is an OSC input to the local avatar. Keep names and types identical in Unity, config, runtime, and tests.
+- Verify the official OSC axis semantics and zero-reset behavior. Do not assume an input parameter or receiver name implies the correct wire address/type.
+- Verify head-pat rising/falling edge behavior and whether `HoodWiggle` should be a short pulse or remain true while contact is active.
+- Test Contact Proximity with one controlled sender avatar at known positions and record the observed Float values.
+- Check Contact and PhysBone performance impacts and target avatar performance rank.
+
+**Acceptance gate:**
+- Contact geometry fits the 31 cm avatar and has documented measured bounds.
+- Front/left/right proximity values are monotonic and distinguishable during a controlled approach.
+- HeadPat and ChestHatchOpen are correct Bool values.
+- HoodWiggle and hatch Animator state work in Build & Test.
+- Contact and PhysBone behavior meets current VRChat avatar performance constraints.
+
+### Phase 6 — End-to-end desktop integration with one client
+
+**Priority:** P1 · **First live-control gate**
+
+Tasks:
+- Start with one official VRChat desktop client, one bot config, and loopback OSC only.
+- Confirm the client's configured receive/output port pair; verify both directions before enabling movement.
+- Run a supervised test in a private test instance or controlled local environment.
+- Begin with sensor display / dry-run only, then test look control, then low-speed forward movement, then stop-distance tuning.
+- Inject missing packets, delayed packets, duplicate packets, malformed values, process termination, and listener restart.
+- Keep the client visible during Avatar Dynamics tests and confirm it continues updating Contacts.
+- Verify that stopping the controller or losing sensor packets leaves all axes neutral.
+- Do not add extra clients during this phase.
+
+**Acceptance gate:**
+- One official client reliably emits the expected parameter messages.
+- One controller instance controls only its configured client.
+- No unbounded movement, stuck axis, repeated trigger, or stale-sensor continuation occurs during fault injection.
+- A supervised 30-minute test completes with recorded logs and no safety-critical failure.
+
+### Phase 7 — Evaluate Android / Waydroid feasibility without bypass assumptions
+
+**Priority:** P2 · **Only after desktop qualification**
+
+Tasks:
+- Verify that the current official VRChat Android app supports the target ARM64 environment and that use in Waydroid is compatible with the service's current terms and technical requirements. Do not treat the Android route as an anti-cheat bypass.
+- Stop this path if it requires modifying the client, evading anti-cheat, falsifying device identity, or bypassing service controls.
+- On the Orange Pi 5 Plus, inspect the installed kernel, DRM devices, render nodes, Mesa drivers, Vulkan/OpenGL ES capabilities, and actual renderer selection without changing boot configuration.
+- Do not assume `/dev/dri/renderD129`, Zink, RADV, or MI50 acceleration is available because a property file names it. Prove the actual device and renderer with runtime diagnostics.
+- Test one Android client first. Confirm both OSC directions across the Waydroid/host network boundary.
+- Begin with loopback testing, then use the narrowest host interface, sender allowlist, and firewall rules needed for container access.
+- Measure RSS, system RAM, GPU VRAM, GPU utilization, CPU per-core load, thermals, power, frame cadence, OSC cadence, and packet loss.
+- Keep rollback instructions and do not modify boot/kernel configuration as part of an early graphics experiment.
+
+**Acceptance gate:**
+- The official client installs and launches unmodified in a supported configuration.
+- Renderer selection is measured, not inferred.
+- One client passes the same OSC and fail-safe tests as the desktop baseline.
+- A 30-minute run has a logged resource baseline and no thermal, memory, or stability issue.
+
+### Phase 8 — Multi-instance scaling and optional local intelligence
+
+**Priority:** P3 · **Depends on Phase 7**
+
+Tasks:
+- Add clients one at a time. Assign distinct OSC receive/output ports, listener sockets, unit IDs, and explicit sender allowlists.
+- Add per-instance health reporting and ensure a failed client cannot block other bot cleanup or shutdown.
+- Benchmark each added instance; do not extrapolate linearly from the first client.
+- Retest packet loss, frame pacing, CPU scheduling, memory pressure, and thermal behavior at every step.
+- Revisit the handoff's 4–5-client, 1.5 GB RAM / 700 MB VRAM per instance, and 27 GB remaining-HBM claims only as hypotheses to compare with measurements.
+- Implement trait behavior (Loyal, Curious, Focused, Tenacious, Calm) as bounded dialogue/behavior modifiers; traits must never override movement safety limits.
+- Evaluate a separate local LLM/TTS process only after rendering and controller budgets are measured. Keep model inference off the controller's critical movement loop.
+
+**Acceptance gate:**
+- Each instance is isolated and uniquely addressed.
+- Resource/performance reports exist for every supported instance count.
+- No capacity claim is made above the highest sustained count that passed.
+- Optional LLM/TTS load cannot interfere with movement control or fail-safe shutdown.
+
+### Phase 9 — Release and maintenance
+
+**Priority:** P3 · **Only after all relevant gates pass**
+
+Tasks:
+- Produce a release bundle containing the approved Blender source, FBX, Unity source project (without private credentials/cache), Python package, configuration example, setup instructions, and verification report.
+- Record hashes and toolchain versions for model, FBX, and release archives.
+- Complete an asset inventory: source article attribution, author/source links, license for each external font/texture/model/audio/package, and whether redistribution is permitted.
+- Review the existing CC BY-SA 3.0 notice and per-component license scope before distribution. SCP Wiki licensing guidance requires article/wiki attribution and CC BY-SA 3.0 for derivative works; it also notes that game software licensing can be complex and recommends contacting the Licensing Team or obtaining legal advice for that case.
+- Keep software dependencies' licenses and upstream notices separate from SCP-source attribution.
+- Publish only after the asset inventory and licensing scope are complete. Do not apply a conflicting proprietary or non-share-alike restriction to SCP-derived material.
+
+**Acceptance gate:**
+- A clean environment can reproduce the controller tests and Blender build.
+- The Unity project opens using the documented supported editor/SDK versions.
+- Every redistributed asset has a documented source and license.
+- Release notes state exactly which desktop, avatar, and hardware combinations were tested.
+
+## 5. Priority order and dependencies
+
+| Order | Phase | Priority | Depends on | Result |
+|---:|---|---|---|---|
+| 1 | CI and repository baseline | P0 | — | Trustworthy automated checks |
+| 2 | Controller safety and deterministic behavior | P0 | 1 | Safe offline/local controller |
+| 3 | Blender builder verification | P0 | 1 | Measured character model |
+| 4 | Rig and FBX correction | P0 | 3 | Unity-importable asset |
+| 5 | Unity avatar project | P1 | 4 | Local SDK Build & Test avatar |
+| 6 | Contacts and OSC calibration | P1 | 2, 5 | Correct sensor/actuator contract |
+| 7 | One-client desktop integration | P1 | 6 | End-to-end qualified desktop behavior |
+| 8 | Android/Waydroid feasibility | P2 | 7 | One-client edge feasibility report |
+| 9 | Multi-instance and optional LLM/TTS | P3 | 8 | Measured scaling/optional intelligence |
+| 10 | Release and maintenance | P3 | Relevant preceding gates | Reproducible, attributed package |
+
+Phases 2 and 3 can proceed in parallel after Phase 1's CI baseline exists. Do not skip a gate because a later component appears to work in a synthetic test.
+
+## 6. Immediate next actions
+
+1. **Restore actionable CI:** identify why GitHub Actions jobs fail before their first recorded step; make one minimal job produce complete logs and pass.
+2. **Fix controller sensor freshness:** reproduce the mixed-channel stale-data case and implement per-channel stale nonzero neutralization with tests.
+3. **Run Blender 4.5 LTS headlessly:** build the model, emit the bounds/object/material report, render front/side/rear and chest-cutaway previews, and capture any Blender exceptions.
+4. **Correct mechanical rigging:** eliminate whole-body auto-weight deformation for rigid armor before FBX export.
+5. **Create the minimal Unity avatar project:** pin Unity 2022.3.22f1 and VRChat SDK 3.10.7, then validate the imported rig and hatch.
+6. **Calibrate Contacts and test one desktop client:** only after the controller and avatar gates pass.
+
+The next implementation milestone is **Phase 0 + Phase 1 + the Blender smoke test in Phase 2**. It is intentionally smaller than a full avatar upload or edge deployment and removes the highest-risk unknowns first.
