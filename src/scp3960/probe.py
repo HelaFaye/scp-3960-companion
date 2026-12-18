@@ -106,6 +106,37 @@ class OSCProbe:
             }
 
 
+def make_dispatcher(probe: OSCProbe):
+    """Build a python-osc dispatcher that records only the configured avatar parameters."""
+    try:
+        from pythonosc.dispatcher import Dispatcher
+    except ImportError as exc:  # pragma: no cover - runtime dependency is installed in CI
+        raise RuntimeError("python-osc is required; install the project with pip install -e .") from exc
+
+    dispatcher = Dispatcher(strict_timing=False)
+
+    for parameter_name in EXPECTED_PARAMETERS:
+        def on_message(client_address, address: str, *values: object) -> None:
+            probe.handle_packet(client_address[0], address, values)
+
+        dispatcher.map(
+            "/avatar/parameters/" + parameter_name,
+            on_message,
+            needs_reply_address=True,
+        )
+    return dispatcher
+
+
+def create_server(probe: OSCProbe, host: str, port: int):
+    """Create, but do not start, a listen-only OSC UDP server."""
+    try:
+        from pythonosc.osc_server import ThreadingOSCUDPServer
+    except ImportError as exc:  # pragma: no cover - runtime dependency is installed in CI
+        raise RuntimeError("python-osc is required; install the project with pip install -e .") from exc
+
+    return ThreadingOSCUDPServer((host, port), make_dispatcher(probe))
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         description="Listen-only verification of SCP-3960 avatar OSC output."
@@ -162,29 +193,10 @@ def main(argv: list[str] | None = None) -> int:
     probe = OSCProbe(allowed_senders=allowed_senders, output=output)
 
     try:
-        from pythonosc.dispatcher import Dispatcher
-        from pythonosc.osc_server import ThreadingOSCUDPServer
-    except ImportError:
-        print("python-osc is required; install the project with pip install -e .",
-              file=sys.stderr)
+        server = create_server(probe, str(bind_ip), args.port)
+    except RuntimeError as exc:
+        print(str(exc), file=sys.stderr)
         return 2
-
-    dispatcher = Dispatcher(strict_timing=False)
-
-    def make_handler():
-        def on_message(client_address, address: str, *values: object) -> None:
-            probe.handle_packet(client_address[0], address, values)
-        return on_message
-
-    for parameter_name in EXPECTED_PARAMETERS:
-        dispatcher.map(
-            "/avatar/parameters/" + parameter_name,
-            make_handler(),
-            needs_reply_address=True,
-        )
-
-    try:
-        server = ThreadingOSCUDPServer((str(bind_ip), args.port), dispatcher)
     except OSError as exc:
         print(f"could not bind OSC listener: {exc}", file=sys.stderr)
         return 2
