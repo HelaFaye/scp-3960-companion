@@ -1,0 +1,26 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "scp3960-companion"
+version = "0.1.0"
+description = "A safety-bounded VRChat OSC companion controller for a procedural SCP-3960 avatar."
+readme = "README.md"
+requires-python = ">=3.10"
+license = { file = "LICENSE" }
+authors = [{ name = "HelaFaye" }]
+dependencies = ["python-osc>=1.8.3,<2"]
+
+[project.scripts]
+scp3960 = "scp3960.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py310"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B"]
