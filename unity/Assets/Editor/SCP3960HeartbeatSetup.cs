@@ -741,7 +741,7 @@ namespace SCP3960.EditorTools
             if (clip != null)
             {
                 string clipPath = AssetDatabase.GetAssetPath(clip).Replace('\\', '/');
-                string clipDirectory = Path.GetDirectoryName(clipPath);
+                string clipDirectory = Path.GetDirectoryName(clipPath)?.Replace('\\', '/');
                 string clipStem = Path.GetFileNameWithoutExtension(clipPath);
                 if (!string.Equals(
                         clipDirectory, generatedDirectory, StringComparison.Ordinal) ||
