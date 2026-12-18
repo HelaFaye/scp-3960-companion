@@ -417,6 +417,12 @@ namespace SCP3960.EditorTools
             }
 
             check(driver.localOnly, stateName + " driver is Local Only.");
+            if (driver.parameters == null)
+            {
+                check(false, stateName + " driver has a parameter operation list.");
+                return;
+            }
+
             List<VRC_AvatarParameterDriver.Parameter> operations = driver.parameters
                 .Where(parameter => parameter.name == HeartbeatParameter)
                 .ToList();
@@ -544,6 +550,10 @@ namespace SCP3960.EditorTools
 
             Undo.RecordObject(driver, "Configure SCP-3960 heartbeat parameter driver");
             driver.localOnly = true;
+            if (driver.parameters == null)
+            {
+                driver.parameters = new List<VRC_AvatarParameterDriver.Parameter>();
+            }
             driver.parameters.RemoveAll(parameter => parameter.name == HeartbeatParameter);
             driver.parameters.Add(new VRC_AvatarParameterDriver.Parameter
             {
