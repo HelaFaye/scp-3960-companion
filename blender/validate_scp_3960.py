@@ -1,5 +1,7 @@
 """Post-build Blender acceptance report for the SCP-3960 procedural asset.
 
+SPDX-License-Identifier: CC-BY-SA-3.0
+
 Run this script immediately after scp_3960_builder.py in the same Blender process.
 It measures evaluated world-space mesh bounds and checks the key rig, weight, and
 chest-hatch contracts. It does not modify the scene except when an explicit
