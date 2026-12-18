@@ -34,7 +34,7 @@ jobs:
       - name: Compile Python sources
         run: python -m compileall -q src tests
       - name: Compile Blender scripts (syntax only)
-        run: python -m py_compile blender/scp_3960_builder.py blender/validate_scp_3960.py
+        run: python -m py_compile blender/scp_3960_builder.py blender/validate_scp_3960.py blender/validate_scp_3960_fbx.py
       - name: Check deployment scripts
         run: |
           bash -n scripts/check.sh
@@ -101,6 +101,7 @@ jobs:
             --python blender/validate_scp_3960.py -- \
             --report-json "${output_dir}/report.json" \
             --save-blend "${output_dir}/scp-3960.blend" \
+            --export-fbx "${output_dir}/scp-3960.fbx" \
             2>&1 | tee "${output_dir}/blender.log"
           python - "${output_dir}/report.json" <<'PY'
           import json
@@ -120,15 +121,39 @@ jobs:
                       print(f"FAIL: {check['name']}: {check['detail']}")
               raise SystemExit(1)
           PY
+          blender --background --factory-startup \
+            --python blender/validate_scp_3960_fbx.py -- \
+            --fbx-path "${output_dir}/scp-3960.fbx" \
+            --report-json "${output_dir}/fbx-import-report.json" \
+            2>&1 | tee "${output_dir}/fbx-import.log"
+          python - "${output_dir}/fbx-import-report.json" <<'PY'
+          import json
+          import pathlib
+          import sys
+
+          report = json.loads(pathlib.Path(sys.argv[1]).read_text(encoding="utf-8"))
+          print(
+              "FBX re-import acceptance: "
+              f"{report['result']} "
+              f"({report['passed_checks']} passed, {report['failed_checks']} failed)"
+          )
+          if report["result"] != "PASS":
+              for check in report["checks"]:
+                  if not check["passed"]:
+                      print(f"FAIL: {check['name']}: {check['detail']}")
+              raise SystemExit(1)
+          PY
           blender_version="$(blender --version | head -n 1)"
           checks_passed="$(python -c 'import json,sys; print(json.load(open(sys.argv[1]))["passed_checks"])' "${output_dir}/report.json")"
+          fbx_checks_passed="$(python -c 'import json,sys; print(json.load(open(sys.argv[1]))["passed_checks"])' "${output_dir}/fbx-import-report.json")"
           {
-            echo "## Blender 4.5 LTS acceptance"
+            echo "## Blender 4.5 LTS mechanical-rig and FBX acceptance"
             echo
             printf '%s\n' "- Blender: ${blender_version}"
-            printf '%s\n' "- Structural checks: ${checks_passed} passed, 0 failed"
+            printf '%s\n' "- Source-scene structural checks: ${checks_passed} passed"
+            printf '%s\n' "- FBX re-import checks: ${fbx_checks_passed} passed"
             echo
-            echo "The generated Blender project and full JSON report are attached to this workflow run."
+            echo "The generated Blender project, FBX, pose reports, and logs are attached to this workflow run."
           } >> "${GITHUB_STEP_SUMMARY}"
       - uses: actions/upload-artifact@v6
         if: always()
