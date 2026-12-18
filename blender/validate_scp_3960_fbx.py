@@ -217,15 +217,74 @@ def main() -> int:
             f"parent bone={door.parent_bone if door else None}."
         ),
     )
-    action = door.animation_data.action if door and door.animation_data else None
-    animated_rotation = bool(
-        action
-        and any(curve.data_path.startswith("rotation_") for curve in action.fcurves)
-    )
+    action_inventory = []
+    for imported_action in bpy.data.actions:
+        action_inventory.append({
+            "name": imported_action.name,
+            "groups": [group.name for group in imported_action.groups],
+            "fcurves": [
+                {
+                    "data_path": curve.data_path,
+                    "array_index": curve.array_index,
+                    "keyframe_count": len(curve.keyframe_points),
+                    "group": curve.group.name if curve.group else None,
+                }
+                for curve in imported_action.fcurves
+            ],
+        })
+
+    object_animation_inventory = []
+    for obj in objects:
+        animation_data = obj.animation_data
+        if animation_data is None:
+            continue
+        object_animation_inventory.append({
+            "object": obj.name,
+            "active_action": animation_data.action.name if animation_data.action else None,
+            "nla_tracks": [
+                {
+                    "name": track.name,
+                    "strips": [
+                        {
+                            "name": strip.name,
+                            "action": strip.action.name if strip.action else None,
+                        }
+                        for strip in track.strips
+                    ],
+                }
+                for track in animation_data.nla_tracks
+            ],
+        })
+
+    door_animation = door.animation_data if door else None
+    door_action = door_animation.action if door_animation else None
+    door_nla_actions = [
+        strip.action
+        for track in (door_animation.nla_tracks if door_animation else [])
+        for strip in track.strips
+        if strip.action is not None
+    ]
+    hatch_actions = ([door_action] if door_action is not None else []) + door_nla_actions
+    hatch_rotation_curves = [
+        {
+            "action": imported_action.name,
+            "data_path": curve.data_path,
+            "array_index": curve.array_index,
+            "keyframe_count": len(curve.keyframe_points),
+        }
+        for imported_action in hatch_actions
+        for curve in imported_action.fcurves
+        if curve.data_path.startswith("rotation_")
+    ]
+    animated_rotation = bool(hatch_rotation_curves)
     check(
         "fbx_hatch_animation_imported",
         animated_rotation,
-        f"Imported hatch action={action.name if action else None}; rotation curves={animated_rotation}.",
+        (
+            f"Door action={door_action.name if door_action else None}; "
+            f"door NLA action count={len(door_nla_actions)}; "
+            f"door rotation curves={len(hatch_rotation_curves)}."
+        ),
     )
 
     passed = sum(item["passed"] for item in checks)
@@ -237,6 +296,9 @@ def main() -> int:
         "bounds": bounds,
         "rigid_weights": rigid_report,
         "cape_chain_weight_totals": cape_weight_totals,
+        "actions": action_inventory,
+        "object_animation": object_animation_inventory,
+        "hatch_rotation_curves": hatch_rotation_curves,
         "checks": checks,
         "passed_checks": passed,
         "failed_checks": len(checks) - passed,
