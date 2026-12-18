@@ -5,7 +5,7 @@ been run and the mesh, rig, and chest hatch action have been inspected in Blende
 
 ## 1. Export and import
 
-1. In Blender, select the model root and its children, then export FBX with **Selected Objects**,
+1. In Blender, select the armature and all of its child objects (including `SCP_3960_Mesh`, `Cape`, and `Chest_Hatch_Door`), then export FBX with **Selected Objects**,
    **Apply Transform**, **Apply Scalings: FBX All**, and **Add Leaf Bones** disabled.
 2. Export at scale `1.00`. Keep the scene unit system metric. The target assembled height is
    `0.310 m`; measure the evaluated armature/mesh bounds after modifiers before export.
