@@ -97,7 +97,7 @@ python -m unittest discover -s tests -v
 scp3960 --config config/example.json --dry-run
 scp3960-probe --help
 python -m compileall -q src tests
-python -m py_compile blender/scp_3960_builder.py
+python -m py_compile blender/scp_3960_builder.py blender/validate_scp_3960.py
 bash -n scripts/check-vexrock-platform.sh
 bash -n scripts/install-vexrock-user-service.sh
 bash -n tests/test-vexrock-deploy.sh
