@@ -96,3 +96,8 @@
 - Inspected all four job logs: Node 20 deprecation warnings = 0; other warnings = 0; errors = 0.
 - A direct audit of the GitHub PR diff found zero added lines with trailing whitespace.
 - This is still source/host CI. It does not execute Blender or measure the asset, compile the Unity Editor helper, run the Unity validator, Build & Test an avatar, or connect to a live VRChat client.
+
+## Blender reporter runtime audit — 2026-12-18
+
+- A source-level runtime audit found that `evaluated_world_bounds()` referenced Blender's `Vector` type without importing it. Python syntax compilation does not detect unresolved runtime names, so the previous CI green result did not cover this defect.
+- Added the explicit `from mathutils import Vector` import. The fix is queued for exact-head CI; Blender itself is still unavailable in this environment, so the acceptance report has not yet been executed.
