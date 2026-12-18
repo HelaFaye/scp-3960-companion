@@ -80,6 +80,41 @@ def world_bounds(meshes: list[bpy.types.Object]) -> dict[str, Any]:
     }
 
 
+def action_fcurves(action: bpy.types.Action | None) -> list[Any]:
+    """Return F-curves from legacy actions or Blender 5.x layered action slots."""
+    if action is None:
+        return []
+
+    legacy_curves = getattr(action, "fcurves", None)
+    if legacy_curves is not None:
+        return list(legacy_curves)
+
+    curves: list[Any] = []
+    slots = getattr(action, "slots", ())
+    layers = getattr(action, "layers", ())
+    for slot in slots:
+        for layer in layers:
+            for strip in layer.strips:
+                channelbag_lookup = getattr(strip, "channelbag", None)
+                if channelbag_lookup is None:
+                    continue
+                try:
+                    channelbag = channelbag_lookup(slot)
+                except (TypeError, RuntimeError):
+                    channelbag = None
+                if channelbag is not None:
+                    curves.extend(list(channelbag.fcurves))
+    return curves
+
+
+def action_group_names(action: bpy.types.Action | None) -> list[str]:
+    return sorted({
+        curve.group.name
+        for curve in action_fcurves(action)
+        if curve.group is not None
+    })
+
+
 def rigid_weights(body: bpy.types.Object) -> dict[str, Any]:
     group_counts = {name: 0 for name in RIGID_BONES}
     unweighted = multi = invalid = full = 0
@@ -226,11 +261,7 @@ def main() -> int:
     for imported_action in bpy.data.actions:
         action_inventory.append({
             "name": imported_action.name,
-            "groups": sorted({
-                curve.group.name
-                for curve in imported_action.fcurves
-                if curve.group is not None
-            }),
+            "groups": action_group_names(imported_action),
             "fcurves": [
                 {
                     "data_path": curve.data_path,
@@ -238,7 +269,7 @@ def main() -> int:
                     "keyframe_count": len(curve.keyframe_points),
                     "group": curve.group.name if curve.group else None,
                 }
-                for curve in imported_action.fcurves
+                for curve in action_fcurves(imported_action)
             ],
         })
 
@@ -282,7 +313,7 @@ def main() -> int:
             "keyframe_count": len(curve.keyframe_points),
         }
         for imported_action in hatch_actions
-        for curve in imported_action.fcurves
+        for curve in action_fcurves(imported_action)
         if "Chest_Hatch" in curve.data_path and curve.data_path.startswith("pose.bones")
         and "rotation" in curve.data_path
     ]
