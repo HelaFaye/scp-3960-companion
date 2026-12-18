@@ -16,7 +16,7 @@ Open the project using the Unity version supported by the current VRChat SDK. Se
 
 The helper requires an editable custom FX Animator Controller already assigned to the Avatar Descriptor. It will not replace the SDK default controller or overwrite an FX controller asset outside the project's Assets directory.
 
-The helper adds one namespaced FX layer, a local-only Avatar Parameter Driver loop, two clock clips, and the unsaved/unsynced ControllerHeartbeat Bool. It preserves other existing FX layers. See docs/osc-verification.md for how to test it with a one-client read-only probe.
+The helper adds one namespaced FX layer, a local-only Avatar Parameter Driver loop, two 0.5-second clock clips in a reserved SCP3960_Generated subfolder, an empty marker under the avatar Animator, and the unsaved/unsynced ControllerHeartbeat Bool. It requires the Avatar Descriptor and Animator to share the same avatar hierarchy, and refuses to reuse a conflicting non-empty marker. It preserves unrelated FX layers and does not overwrite unrelated clips. See docs/osc-verification.md for the Build & Test and one-client read-only probe procedure.
 
 ## Validation boundary
 
