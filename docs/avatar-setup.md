@@ -72,7 +72,22 @@ All six parameters other than HoodWiggle must be set up as avatar parameters emi
 
 ### ControllerHeartbeat Animator
 
-The OSC avatar-parameter output is change-driven. A Bool that stays true does not act as a periodic keepalive. Add ControllerHeartbeat as an internal Bool parameter and make the FX Animator toggle it continuously between false and true. A simple implementation uses two short looping states with animation clips that key the parameter to opposite values, and transitions between the states at about 0.5 second intervals. Configure ControllerHeartbeat for OSC output and verify in VRChat's OSC debug view or controller logs that the alternating values arrive at the controller.
+VRChat's avatar-parameter OSC output is change-driven. A Bool that stays true does not act as a periodic keepalive. The avatar needs to alternate ControllerHeartbeat between false and true.
+
+This repository now includes an optional Unity Editor helper at unity/Assets/Editor/SCP3960HeartbeatSetup.cs. Copy it into the target VCC project's Assets/Editor directory, open the avatar project, select the avatar root, and run **SCP-3960 → Configure Controller Heartbeat**.
+
+The helper:
+- requires an editable custom FX Animator Controller assigned in the Avatar Descriptor;
+- preserves other FX layers, states, and parameters;
+- creates a namespaced FX layer with two states and local-only Avatar Parameter Driver behaviors;
+- alternates ControllerHeartbeat every 0.5 seconds using two clock clips;
+- adds ControllerHeartbeat to the Expression Parameters asset as a Bool with saved=false and networkSynced=false;
+- does not generate an upload credential, replace the avatar FX controller, or create a complete Unity project.
+
+The generated state behaviors set ControllerHeartbeat on state entry. VRChat documents Avatar Parameter Driver as a state behavior that sets Animator parameters when entering a state:
+https://creators.vrchat.com/avatars/state-behaviors/.
+
+After running the helper, inspect the generated FX layer and confirm the avatar's OSC output config includes ControllerHeartbeat. The helper is source-only here and has not yet been compiled or run inside Unity.
 
 The controller's default heartbeat timeout is 2.0 seconds. If the avatar/Animator is culled, paused, or stops sending updates, movement axes are neutralized. This heartbeat is an application-level liveness signal, not a UDP acknowledgement. The controller cannot know whether an individual contact-exit/change packet was lost while heartbeats continued.
 
@@ -94,10 +109,11 @@ VRChat's OSC overview: https://docs.vrchat.com/docs/osc-overview.
 1. Load the avatar in a private test instance with OSC enabled.
 2. Confirm all six output parameters emit the expected types and addresses.
 3. Verify ControllerHeartbeat alternates at least twice per second for a continuous period.
-4. Start in --dry-run; then use one live controller and keep the VRChat window visible.
-5. Verify HeadPat rising/falling edge behavior: one rising event sends HoodWiggle=true, and release sends HoodWiggle=false.
-6. Verify loss of the heartbeat makes the controller send zero to all owned axes within the configured heartbeat_timeout_s.
-7. Verify the chest hatch Animator and chatbox message separately.
-8. Check avatar performance rank, Contact counts, PhysBone collision behavior, and viewpoint.
+4. Use scp3960-probe as documented in docs/osc-verification.md; stop the live controller first because both listen on port 9001.
+5. Start in --dry-run; then use one live controller and keep the VRChat window visible.
+6. Verify HeadPat rising/falling edge behavior: one rising event sends HoodWiggle=true, and release sends HoodWiggle=false.
+7. Verify loss of the heartbeat makes the controller send zero to all owned axes within the configured heartbeat_timeout_s.
+8. Verify the chest hatch Animator and chatbox message separately.
+9. Check avatar performance rank, Contact counts, PhysBone collision behavior, and viewpoint.
 
 The controller's chatbox output is text with the optional VRChat sound flag. There is no speech synthesis implementation in this milestone.
