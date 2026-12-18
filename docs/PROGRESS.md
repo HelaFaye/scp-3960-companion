@@ -59,3 +59,12 @@
 - Rechecked official VRChat documentation for SDK 3.10.7 / Unity 2022.3.22f1, Avatar Parameter Driver state-entry execution and timing guidance, and OSC change-driven output / Build & Test config behavior. See the official links in docs/PLAN.md and docs/osc-verification.md.
 - Still unverified: Unity C# compilation against the actual SDK 3.10.7 package, generated Animator preview, invocation of the Unity validator, avatar Build & Test, real VRChat OSC output/probe, Orange Pi installation, and physical hardware/client qualification. The current repository remains a Unity source overlay only.
 - The current exact-head GitHub Actions run must be checked after these commits. Python/host CI cannot compile or qualify the Unity/VRChat layer.
+
+## Node 24 workflow update and exact PR-head CI — 2026-12-18
+
+- Updated the existing .github/workflows/ci.yml action pins from actions/checkout@v4 / actions/setup-python@v5 to actions/checkout@v7 / actions/setup-python@v7, after inspecting the official upstream v7.0.1 / v7.1.0 metadata and release notes. Both action definitions use Node 24.
+- The change removes the previously observed Node 20 deprecation warnings without adding a duplicate workflow or changing the Python matrix or test coverage.
+- Exact PR-head run [50214596045](https://github.com/HelaFaye/scp-3960-companion/actions/runs/50214596045) succeeded for Python 3.10, 3.11, 3.12, and 3.13. Each job ran 28 tests (112 total passing test executions), and passed package installation, JSON validation, controller dry-run, scp3960-probe --help, Python compileall, Blender script Python syntax, deployment fixtures, and git diff --check.
+- Reviewed all four final job logs: Node 20 deprecation warnings = 0; other warnings = 0.
+- Unity C# compilation, the new Validate Controller Heartbeat menu command, Animator preview, avatar Build & Test, real VRChat OSC, and Orange Pi/hardware qualification remain unverified.
+- Repository visibility checked through GitHub metadata is currently public, not private as originally requested. The connected GitHub tool exposes repository reads but no visibility mutation; no further change was made. This is an outstanding privacy/configuration action for the repository owner.
