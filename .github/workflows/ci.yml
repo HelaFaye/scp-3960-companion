@@ -52,3 +52,87 @@ jobs:
           else
             git diff --check "$GITHUB_SHA^" "$GITHUB_SHA"
           fi
+
+  blender-acceptance:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      BLENDER_VERSION: "4.5.18"
+    steps:
+      - uses: actions/checkout@v7
+      - name: Install Blender runtime libraries
+        run: |
+          sudo apt-get update
+          sudo apt-get install --no-install-recommends -y \
+            libx11-6 libxxf86vm1 libxfixes3 libxi6 libxrender1 \
+            libxkbcommon0 libsm6 libgl1 libegl1 libwayland-client0
+      - name: Download and verify Blender 4.5 LTS
+        shell: bash
+        run: |
+          set -euo pipefail
+          archive="blender-${BLENDER_VERSION}-linux-x64.tar.xz"
+          base_url="https://download.blender.org/release/Blender4.5"
+          curl --fail --location --retry 3 --retry-delay 2 \
+            "${base_url}/${archive}" --output "${RUNNER_TEMP}/${archive}"
+          curl --fail --location --retry 3 --retry-delay 2 \
+            "${base_url}/blender-${BLENDER_VERSION}.sha256" \
+            --output "${RUNNER_TEMP}/blender-${BLENDER_VERSION}.sha256"
+          expected_sha256="$(
+            grep -F "${archive}" "${RUNNER_TEMP}/blender-${BLENDER_VERSION}.sha256" |
+              grep -Eo '[[:xdigit:]]{64}' | head -n 1
+          )"
+          if [[ ! "${expected_sha256}" =~ ^[[:xdigit:]]{64}$ ]]; then
+            echo "Could not find the published SHA-256 for ${archive}" >&2
+            exit 1
+          fi
+          printf '%s  %s\n' "${expected_sha256}" "${RUNNER_TEMP}/${archive}" |
+            sha256sum --check
+          tar -xJf "${RUNNER_TEMP}/${archive}" -C "${RUNNER_TEMP}"
+          echo "${RUNNER_TEMP}/blender-${BLENDER_VERSION}-linux-x64" >> "${GITHUB_PATH}"
+      - name: Run Blender model build and structural acceptance
+        shell: bash
+        run: |
+          set -euo pipefail
+          output_dir="${RUNNER_TEMP}/scp3960-blender-acceptance"
+          mkdir -p "${output_dir}"
+          blender --version
+          blender --background --factory-startup \
+            --python blender/scp_3960_builder.py \
+            --python blender/validate_scp_3960.py -- \
+            --report-json "${output_dir}/report.json" \
+            --save-blend "${output_dir}/scp-3960.blend" \
+            2>&1 | tee "${output_dir}/blender.log"
+          python - "${output_dir}/report.json" <<'PY'
+          import json
+          import pathlib
+          import sys
+
+          report_path = pathlib.Path(sys.argv[1])
+          report = json.loads(report_path.read_text(encoding="utf-8"))
+          print(
+              "Blender acceptance: "
+              f"{report['result']} "
+              f"({report['passed_checks']} passed, {report['failed_checks']} failed)"
+          )
+          if report["result"] != "PASS":
+              for check in report["checks"]:
+                  if not check["passed"]:
+                      print(f"FAIL: {check['name']}: {check['detail']}")
+              raise SystemExit(1)
+          PY
+          {
+            echo "## Blender 4.5 LTS acceptance"
+            echo
+            echo "- Version: `$(blender --version | head -n 1)`"
+            echo "- Result: `PASS`"
+            echo "- Checks: `$(python -c 'import json,sys; print(json.load(open(sys.argv[1]))["passed_checks"])' "${output_dir}/report.json") passed"
+            echo
+            echo "The generated Blender project and full JSON report are attached to this workflow run."
+          } >> "${GITHUB_STEP_SUMMARY}"
+      - uses: actions/upload-artifact@v6
+        if: always()
+        with:
+          name: scp3960-blender-acceptance
+          path: ${{ runner.temp }}/scp3960-blender-acceptance/
+          if-no-files-found: warn
+          retention-days: 14
