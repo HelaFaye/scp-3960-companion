@@ -15,8 +15,8 @@ python -m unittest discover -s tests -v
 test_status=$?
 printf 'unittest status: %s\n' "$test_status"
 
-printf '\n=== Blender builder syntax ===\n'
-python -m py_compile blender/scp_3960_builder.py
+printf '\n=== Blender scripts syntax ===\n'
+python -m py_compile blender/scp_3960_builder.py blender/validate_scp_3960.py
 blender_status=$?
 printf 'Blender script syntax status: %s\n' "$blender_status"
 
