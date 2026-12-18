@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 set -u
 
-ROOT="$(cd "$(dirname "\${BASH_SOURCE[0]}")/.." && pwd)"
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT" || exit 1
-export PYTHONPATH="$ROOT/src\${PYTHONPATH:+:$PYTHONPATH}"
+export PYTHONPATH="$ROOT/src${PYTHONPATH:+:$PYTHONPATH}"
 
 printf '\n=== Python bytecode compilation ===\n'
 python -m compileall -q src tests
