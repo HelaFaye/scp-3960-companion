@@ -47,7 +47,7 @@ A small (target height 0.310 m) dark hooded mechanical companion avatar, plus a 
 
 ### Code-level issue to resolve before live control
 
-The current controller uses a **single shared timestamp** for all three proximity values. Any one sensor update refreshes the timestamp for all sensors. A still-updating left sensor could therefore keep an old nonzero front value alive. Replace this with per-channel freshness and stale-value neutralization, after confirming the actual update cadence of VRChat's OSC Contact Receiver output. A stale nonzero channel must not continue to command movement.
+VRChat avatar-parameter OSC output is change-driven. An unchanged proximity value is not guaranteed to be retransmitted periodically, so a per-channel timeout would falsely expire a valid stationary contact. The VexRock-targeted implementation therefore latches the last FollowFront/Left/Right values while a separate alternating ControllerHeartbeat parameter is arriving. If the heartbeat expires, all owned axes are neutralized. This cannot detect a single lost Contact state-change/exit packet while heartbeats continue; that residual risk is documented, tested as a limitation, and requires supervised use.
 
 ## 3. Version and integration constraints
 
@@ -80,8 +80,8 @@ References:
 **Priority:** P0 · **Blocks all later acceptance**
 
 Tasks:
-- Diagnose why recent Actions runs terminate with failed jobs but no step records/logs. Confirm repository Actions permissions, runner allocation, workflow parsing, and action availability before changing product code to explain an infrastructure failure.
-- Run a minimum single-job CI workflow first. Once it completes with normal step logs, restore the Python 3.10–3.13 matrix.
+- Preserve the green Python 3.10–3.13 matrix that was recovered in run 50206561109 attempt 2.
+- Extend CI to exercise OSC UDP listener allowlisting, heartbeat loss behavior, JSON validation, and the VexRock deployment scripts on every supported Python version.
 - Make CI install the package from `pyproject.toml`, run all unit tests, execute the CLI dry run, and compile the Blender script.
 - Add static checks for formatting/imports and JSON configuration validity.
 - Add a separate Blender headless job or manually invoked workflow for the supported Blender LTS versions; do not make a heavyweight Blender download a prerequisite for every small documentation change.
@@ -98,8 +98,9 @@ Tasks:
 **Priority:** P0 · **Must pass before any live test**
 
 Tasks:
-- Replace shared proximity freshness with per-sensor timestamps and explicit stale-value behavior. Validate whether the VRChat sender emits periodic values or only value changes. Do not treat an unchanging zero as a lost connection; do expire a stale nonzero value to zero.
-- Add unit tests where only one sensor updates, where one sensor becomes stale while another remains active, where a contact exit packet is lost, and where all sensors are silent.
+- Use an explicit alternating Bool ControllerHeartbeat parameter for client-output liveness; do not time out unchanged proximity values because OSC avatar-parameter output is change-driven.
+- Latch the most recent three proximity values while the heartbeat is fresh and neutralize movement when the heartbeat is absent or stale.
+- Add tests for heartbeat timeout, latched unchanged proximity values, malformed sensor values, and explicit packet-loss limitations. A single missed Contact change while heartbeat continues is not detectable by this protocol; keep movement supervised.
 - Add configurable deadband/hysteresis around stop and follow thresholds so noisy proximity values do not cause repeated start/stop oscillation.
 - Make all movement outputs finite and bounded to the official OSC axis range. Preserve neutral values on hold, stale data, disabled following, exceptions, and shutdown.
 - Add an explicit operator stop/disable control and make the process report its active mode and last sensor update.
@@ -110,8 +111,9 @@ Tasks:
 - Add a testable timing model for chat rate limiting and the 50 ms control loop.
 
 **Acceptance gate:**
-- Stale nonzero sensor data can never keep a movement command active beyond the configured timeout.
-- Every stop path sends `/input/Vertical=0`, `/input/Horizontal=0`, and `/input/LookHorizontal=0`.
+- Missing or expired avatar heartbeat forces `/input/Vertical=0`, `/input/Horizontal=0`, and `/input/LookHorizontal=0`.
+- An explicit source-IP allowlist is enforced by the UDP dispatcher, not only recommended in documentation.
+- The remaining inability to detect one lost Contact change packet while the heartbeat continues is disclosed and included in supervised test planning.
 - Non-loopback listener mode refuses to start without a narrow sender allowlist.
 - Repeated, malformed, NaN, infinite, and out-of-range sensor inputs are tested.
 - Local UDP tests prove the configured OSC addresses and data types reach the intended bot only.
@@ -295,11 +297,28 @@ Controller hardening (Phase 1) and Blender verification (Phase 2) can proceed in
 
 ## 6. Immediate next actions
 
-1. **Restore actionable CI:** identify why GitHub Actions jobs fail before their first recorded step; make one minimal job produce complete logs and pass.
-2. **Fix controller sensor freshness:** reproduce the mixed-channel stale-data case and implement per-channel stale nonzero neutralization with tests.
-3. **Run Blender 4.5 LTS headlessly:** build the model, emit the bounds/object/material report, render front/side/rear and chest-cutaway previews, and capture any Blender exceptions.
-4. **Correct mechanical rigging:** eliminate whole-body auto-weight deformation for rigid armor before FBX export.
-5. **Create the minimal Unity avatar project:** pin Unity 2022.3.22f1 and VRChat SDK 3.10.7, then validate the imported rig and hatch.
-6. **Calibrate Contacts and test one desktop client:** only after the controller and avatar gates pass.
+1. **Complete the VexRock-targeted controller and deployment branch:** finish heartbeat/allowlist tests, install preflight, systemd user unit, and CI.
+2. **Validate this branch in CI:** require the full Python matrix plus local UDP source-filter tests and deployment-script fixtures to pass.
+3. **Build the avatar heartbeat in Unity:** configure the alternating ControllerHeartbeat Bool output, then confirm all six expected OSC output parameters in a real client.
+4. **Execute the Blender builder:** run Blender 4.5 LTS, measure evaluated model bounds, inspect rigid armor weights, cape deformation, and the hatch hinge.
+5. **Validate a single desktop client:** calibrate Contact volumes and test stop behavior, lost heartbeat, missed Contact events, and shutdown.
+6. **Deploy on an actual Armbian/VexRock board:** verify package installation and the user service, then qualify Waydroid networking only if an official client environment is supported.
 
-The next implementation milestone is **Phase 0 + Phase 1 + the Blender smoke test in Phase 2**. It is intentionally smaller than a full avatar upload or edge deployment and removes the highest-risk unknowns first.
+The next milestone is **green CI for the VexRock branch plus one real avatar/client integration check**. Orange Pi, Waydroid, GPU, and multi-client qualification remain subsequent gates.
+
+
+## 7. VexRock-targeted implementation update — 2026-12-17
+
+The platform audit found that the VexRock `main` branch is still a diagnostics/build foundation. Its pinned stock desktop/kernel build and customization hook are proposed in open, stacked PRs #10 and #9; there is no merged image build or hardware qualification on the reviewed baseline. The companion's native AArch64 install is therefore kept independent of those PRs and installs to an already provisioned Linux user session.
+
+Implementation on branch `feat/vexrock-arm64-runtime`:
+
+- Replace the old shared sensor timeout model with an alternating `ControllerHeartbeat` Bool. VRChat OSC avatar-parameter output is change-driven, so unchanged proximity values are latched while heartbeat messages continue.
+- Require exact IPv4 sender allowlists at the OSC listener. Loopback remains the default; non-loopback binding rejects wildcard addresses and requires explicit unicast sender addresses.
+- Best-effort shutdown tries to zero each movement axis even if one UDP send fails; the CLI independently handles listener shutdown and chat failures.
+- Add localhost UDP tests, VexRock host preflight, an AArch64 per-user systemd service, and an installer that preserves an existing config and does not enable or start the service.
+- Update avatar setup, architecture, edge-deployment and README documentation with the heartbeat and platform limitations.
+
+The exact-head CI run for this branch is still required before these files are considered passing. No installer has been run on the Orange Pi, no actual systemd service has been enabled, no avatar heartbeat has been validated in VRChat, and no hardware claim is made.
+
+Residual protocol constraint: the heartbeat shows that avatar parameter output is still alive; it does not acknowledge each Contact state-change packet. A lost contact-exit update may leave a latched value active until the avatar emits another change. This is a supervised prototype limitation, not a safety-certified control solution.
