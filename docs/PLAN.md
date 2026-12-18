@@ -40,10 +40,10 @@ A small (target height 0.310 m) dark hooded mechanical companion avatar, plus a 
 
 ### Not yet demonstrated
 
-- The Blender builder has not been executed in Blender or checked for evaluated bounds, topology, deformations, or a valid FBX.
+- Blender 4.5.18 LTS has executed the procedural builder and evaluated-geometry reporter in headless CI. Exact PR-head run [50225351948](https://github.com/HelaFaye/scp-3960-companion/actions/runs/50225351948) passed all 13 structural checks and measured 0.309972763 m. Visual topology/deformation review, mechanical pose inspection, and FBX export/import remain unverified.
 - The Unity project, Animator Controllers, VRC Avatar Descriptor, Contacts, PhysBones, and uploaded avatar do not exist yet.
 - The OSC transport has not been tested against a real VRChat client.
-- GitHub Actions runner allocation is functioning again. Latest exact PR-head CI run [50214596045](https://github.com/HelaFaye/scp-3960-companion/actions/runs/50214596045) passed all four Python versions (3.10–3.13), with 28 tests per version. The workflow now uses actions/checkout@v7 and actions/setup-python@v7 (Node 24); the job logs contain no Node 20 deprecation or other warnings. The Python workflow does not compile Unity C#.
+- Exact PR-head CI run [50225351948](https://github.com/HelaFaye/scp-3960-companion/actions/runs/50225351948) and push run [50225347237](https://github.com/HelaFaye/scp-3960-companion/actions/runs/50225347237) passed on commit `6802f76ab65840c6aa73aeb5500962d3bad1a333`. The existing Python 3.10–3.13 matrix passed alongside the new Blender 4.5.18 headless acceptance job. This does not compile Unity C# or qualify AArch64, VRChat, Waydroid, GPU, or physical hardware.
 - Waydroid, ARM64 Android client compatibility, MI50 rendering, memory use, concurrency, and thermals are all unverified.
 
 ### Code-level issue to resolve before live control
@@ -85,13 +85,13 @@ Tasks:
 - Extend CI to exercise OSC UDP listener allowlisting, heartbeat loss behavior, JSON validation, and the VexRock deployment scripts on every supported Python version.
 - Make CI install the package from `pyproject.toml`, run all unit tests, execute the CLI dry run, and compile the Blender script.
 - Add static checks for formatting/imports and JSON configuration validity.
-- Add a separate Blender headless job or manually invoked workflow for the supported Blender LTS versions; do not make a heavyweight Blender download a prerequisite for every small documentation change.
+- Add a dedicated `blender-acceptance` job to the existing workflow (rather than duplicating triggers): pin Blender 4.5.18 LTS, verify the official archive SHA-256, run the builder and structural reporter headlessly, and retain the `.blend`, JSON report, and log as a workflow artifact.
 - Keep generated .blend, .fbx, Unity Library, cache, and build outputs out of normal source commits unless an asset is intentionally approved for distribution.
 
 **Acceptance gate:**
 - A push produces a completed green workflow with visible job steps.
 - Every Python matrix version installs the package, passes all unit tests, and completes the dry run.
-- The Blender script passes syntax checks; later phases add actual Blender execution.
+- The dedicated CI job now runs the builder and structural reporter in Blender 4.5.18 LTS; the exact PR-head run passed 13/13 structural checks. Python `py_compile` remains a separate syntax-only check.
 - CI failure reports are diagnosable from job logs.
 
 ### Phase 1 — Make the Python controller safe and deterministic
@@ -124,7 +124,7 @@ Tasks:
 **Priority:** P0 · **First visual milestone**
 
 Tasks:
-- Run the builder headlessly and interactively on Blender 4.5 LTS. Then run the same smoke tests on Blender 5.2 LTS.
+- Run the builder headlessly in CI on Blender 4.5 LTS and inspect the result interactively. The Blender 4.5.18 LTS CI execution is complete; run compatibility smoke tests on Blender 5.2 LTS separately.
 - Add a build mode that does not delete a user's scene by surprise (explicit scene-reset confirmation/flag or a dedicated clean file workflow).
 - Generate a machine-readable build report containing object names, mesh counts, material values, rig bones, and evaluated world-space bounds.
 - Measure the complete evaluated character height and verify the 0.310 m target. If the exact target is not met, fix the geometry rather than scaling the exported avatar blindly.
@@ -132,11 +132,12 @@ Tasks:
 - Inspect eye placement, shadowed face void, hood point, cape drape, boots, spherical joints, rods, and chest cutaway from front/side/rear/top/bottom views.
 - Ensure the cutaway is visibly hollow and contains rune geometry only: no accidental cables, internal wires, or power-source meshes.
 - Add deterministic camera/light/render setup for preview images. Do not use reference image filenames as source assets when their files are not present.
-- Add headless assertions for required objects, materials, bones, hatch action, and expected dimensions.
+- Keep headless assertions for required objects, evaluated dimensions, rig/weight structure, and hatch action in the CI reporter. Extend them only when new acceptance criteria are backed by the visual specification.
 
 **Acceptance gate:**
-- Blender 4.5 LTS and 5.2 LTS both run the builder without exceptions.
-- The build report confirms target height within a documented tolerance.
+- Blender 4.5.18 LTS runs the builder and reporter without exceptions in CI; exact PR-head run [50225351948](https://github.com/HelaFaye/scp-3960-companion/actions/runs/50225351948) passed 13/13 structural checks.
+- The report measures 0.309972763 m against the 0.310 m ±0.002 m target.
+- Blender 5.2 compatibility, interactive visual inspection, topology/deformation review, and preview renders remain open.
 - Preview renders show the specified silhouette and the chest interior.
 - All named materials and expected material channels match the specification.
 - The scene contains no unintended objects or conventional power/wiring geometry in the chest cavity.

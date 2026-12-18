@@ -59,7 +59,7 @@ Identify the intended architecture, OS, toolchain, SDK, client, and configuratio
 
 ### Blender model
 
-- Inspect \`blender/scp_3960_builder.py\` before changing it. Run the builder in the supported Blender version when available; \`py_compile\` is syntax-only.
+- Inspect \`blender/scp_3960_builder.py\` before changing it. The existing CI workflow runs the builder and structural reporter in pinned Blender 4.5.18 LTS; \`py_compile\` remains syntax-only. Review the exact CI artifact/report when changing the builder.
 - Never clear or replace a user's active Blender scene without an explicit, clearly scoped action. Prefer a separate clean file or an explicit builder option.
 - Measure evaluated world-space model bounds after modifiers; the 0.310 m target must be verified, not assumed.
 - Validate rigid armor parenting/weights, joint clearances, cape deformation, and chest-hatch hinge motion. Mechanical armor is not soft deforming skin.
@@ -83,7 +83,7 @@ Identify the intended architecture, OS, toolchain, SDK, client, and configuratio
 - Integrate new deterministic checks into the existing \`.github/workflows/ci.yml\` matrix when practical. Do not add a second workflow that duplicates the same push/PR triggers or repeats setup/test work.
 - Add a separate workflow only for a genuinely distinct trigger, permission boundary, schedule, environment, or hardware runtime, and record why integrating into the existing workflow would be materially worse.
 - Routine CI must not depend on live VRChat endpoints, credentials, a physical Orange Pi, or destructive device operations. Use synthetic OSC fixtures and local UDP sockets for regression tests.
-- Standard x86-64 CI only verifies the Python package and host-side shell fixtures. It does not qualify AArch64 runtime behavior, Blender execution, Unity compilation, VRChat avatar behavior, Waydroid, GPU paths, or physical hardware.
+- The Python matrix verifies the package and host-side shell fixtures. The dedicated \`blender-acceptance\` job in the same workflow executes the procedural builder and structural reporter under Blender 4.5.18 LTS. These x86-64 CI jobs do not qualify AArch64 runtime behavior, Unity compilation, VRChat avatar behavior, Waydroid, GPU paths, or physical hardware.
 - Verify runs on the exact branch/PR head and inspect job logs/artifacts. A workflow file existing, or a job merely queued, is not a passing test.
 - Whitespace checks must examine the actual changed patch range (PR base-to-head or push before-to-head); running plain `git diff --check` in a clean checkout can pass without checking the submitted commit.
 - Hardware- and Unity-dependent checks need an appropriate local Unity/VCC project, emulator, or correctly provisioned runner. Keep them separate from fast deterministic CI where such tooling is unavailable.

@@ -15,7 +15,7 @@ The controller provides **near-field contact-reactive steering** from the avatar
 
 **Prototype; deployment files are present, but no Orange Pi / MI50 / Waydroid / live VRChat qualification is claimed.**
 
-The Python package and tests are in the active CI matrix. The Unity source overlay now includes an Editor utility to configure and read-only validate the generated heartbeat FX layer, but it has not yet been compiled or run in the pinned VCC project. The Blender script has passed Python syntax compilation but has not been executed in Blender. The model's measured dimensions, rig, FBX, Unity import, Humanoid mapping, Contacts, PhysBones, avatar Build & Test, upload, and OSC operation with a real VRChat client remain unverified.
+The Python package and tests are in the active CI matrix. A dedicated headless Blender 4.5.18 LTS CI job has executed the procedural builder and structural acceptance reporter: exact PR-head run [50225351948](https://github.com/HelaFaye/scp-3960-companion/actions/runs/50225351948) passed **13/13** checks and measured **0.309973 m** (target 0.310 m ±0.002 m). The generated `.blend` and JSON report are available in the [CI artifact](https://github.com/HelaFaye/scp-3960-companion/actions/runs/50225351948/artifacts/17195031814). This establishes structural geometry/rig properties only; visual review, topology/deformation inspection, rigid-part pose checks, and FBX export/import remain open. The Unity source overlay includes an Editor utility to configure and read-only validate the generated heartbeat FX layer, but it has not yet been compiled or run in the pinned VCC project. Unity import, Humanoid mapping, Contacts, PhysBones, avatar Build & Test, upload, live OSC, and physical Orange Pi/MI50 operation remain unverified.
 
 VexRock (HelaFaye/OrangePi5P-Gaming-Armbian) currently has diagnostics and Armbian build work in progress. The pinned desktop/kernel baseline and image customization are in open, stacked PRs #10 and #9; the VexRock main branch does not yet contain a bootable image build. The service described here is intended for a provisioned AArch64 Armbian system and does not assume those PRs have merged.
 
@@ -78,7 +78,7 @@ src/scp3960/              OSC state machine, config validation, CLI/runtime, rea
 tests/                    Config, controller, UDP protocol and deployment tests
 docs/                     Avatar, OSC, Blender validation, architecture and edge deployment
 AGENTS.md                 Repository-wide contributor/agent instructions
-.github/workflows/        Python, Blender syntax and deployment-script CI
+.github/workflows/        Python matrix, headless Blender acceptance and deployment CI
 ~~~
 
 ## References

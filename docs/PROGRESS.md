@@ -101,3 +101,15 @@
 
 - A source-level runtime audit found that `evaluated_world_bounds()` referenced Blender's `Vector` type without importing it. Python syntax compilation does not detect unresolved runtime names, so the previous CI green result did not cover this defect.
 - Added the explicit `from mathutils import Vector` import. The fix is queued for exact-head CI; Blender itself is still unavailable in this environment, so the acceptance report has not yet been executed.
+
+
+## Blender 4.5.18 LTS headless CI acceptance — 2026-12-18
+
+- Integrated a dedicated `blender-acceptance` job into the existing `.github/workflows/ci.yml`. It runs on Ubuntu 24.04, downloads Blender 4.5.18 LTS, verifies the published SHA-256 before extraction, runs the builder and reporter headlessly in a factory-startup process, and uploads the generated project, JSON report, and log.
+- A first CI attempt completed the Blender build and reported PASS 13/13 but failed later in the shell summary because of unescaped Markdown backticks. Corrected the summary quoting; this was a workflow-wrapper failure, not a Blender or report failure.
+- Final exact PR-head run [50225351948](https://github.com/HelaFaye/scp-3960-companion/actions/runs/50225351948) and push run [50225347237](https://github.com/HelaFaye/scp-3960-companion/actions/runs/50225347237) both completed successfully on `6802f76ab65840c6aa73aeb5500962d3bad1a333`. The Python 3.10–3.13 matrix passed together with the Blender job.
+- Blender version: `4.5.18 LTS`, build hash `4b433dc91dcc`. Builder completed and the structural reporter returned **PASS (13 passed, 0 failed)**.
+- Evaluated world-space bounds: minimum `[-0.082597636, -0.033360000, 0.000000000] m`; maximum `[0.082597636, 0.058601357, 0.309972763] m`; dimensions `[0.165195271, 0.091961354, 0.309972763] m`. Height is within the `0.310 m ±0.002 m` acceptance tolerance. The evaluated geometry contained 6,062 vertices.
+- Structural results include required humanoid/secondary bones, body (4,572 assigned vertices; 0 unweighted) and cape (180 assigned; 0 unweighted) armature structure, nonzero cape weights on `Cape_01`, `Cape_02`, and `Cape_03`, Chest-bone parenting for `Chest_Hatch_Door`, and closed/open/closed hatch rotation at frames 1/20/40.
+- The successful run uploaded artifact [`scp3960-blender-acceptance`](https://github.com/HelaFaye/scp-3960-companion/actions/runs/50225351948/artifacts/17195031814) (project, JSON report, log; 14-day retention). The artifact was downloaded and its JSON independently re-read: PASS, 13/13, height 0.309972763 m.
+- This closes the headless Blender 4.5 structural-execution gate only. Human visual/topology review, mechanical rigid-part pose/deformation checks, Blender 5.2 compatibility, FBX export/import, Unity C# compilation, VCC/VRChat integration, live OSC, and Orange Pi/MI50/Waydroid qualification remain open.
