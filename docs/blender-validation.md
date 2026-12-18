@@ -2,12 +2,12 @@
 
 The procedural builder and the acceptance reporter are separate scripts:
 
-- \`blender/scp_3960_builder.py\` builds the character. It calls \`read_factory_settings(use_empty=True)\` and therefore intentionally replaces the open Blender file with an empty scene before generating anything.
-- \`blender/validate_scp_3960.py\` runs after the builder. It measures evaluated world-space mesh bounds after modifiers, checks key armature/deformation contracts, checks the cape chain has nonzero assigned weights, and checks the chest hatch's bone parent and closed-open-closed animation.
+- `blender/scp_3960_builder.py` builds the character. It calls `read_factory_settings(use_empty=True)` and therefore intentionally replaces the open Blender file with an empty scene before generating anything.
+- `blender/validate_scp_3960.py` runs after the builder. It measures evaluated world-space mesh bounds after modifiers, checks key armature/deformation contracts, checks the cape chain has nonzero assigned weights, and checks the chest hatch's bone parent and closed-open-closed animation.
 
 ## Run in an isolated Blender process
 
-Do not run the builder in an existing user project. Use the pinned Blender 4.5 LTS installation and \`--factory-startup\` so the destructive scene reset occurs only in a disposable background process.
+Do not run the builder in an existing user project. Use the pinned Blender 4.5 LTS installation and `--factory-startup` so the destructive scene reset occurs only in a disposable background process.
 
 From the repository root:
 
@@ -26,7 +26,7 @@ blender --background --factory-startup \
 printf 'Blender exit status: %s\n' "$?"
 ~~~
 
-The command does not write a \`.blend\` or report into the repository. The reporter refuses to overwrite an existing output path unless \`--force\` is supplied. If any acceptance check fails, the report and \`.blend\` are still written to the requested output paths for diagnosis, and Blender exits nonzero.
+The command does not write a `.blend` or report into the repository. The reporter refuses to overwrite an existing output path unless `--force` is supplied. If any acceptance check fails, the report and `.blend` are still written to the requested output paths for diagnosis, and Blender exits nonzero.
 
 ## Reported acceptance checks
 
@@ -42,7 +42,7 @@ It currently checks:
 - Chest_Hatch_Door is bone-parented to the Chest bone and its local Z rotation is closed at frames 1 and 40 and open at frame 20.
 - Object names do not indicate conventional wiring, cables, batteries, or power supplies.
 
-A \`PASS\` is a structural acceptance result for the generated Blender scene only. It does not prove that armor deforms correctly, that the mesh is visually acceptable, that a Unity Humanoid mapping succeeds, or that an FBX imports into VRChat. Inspect the generated \`.blend\` in Blender: pose the limbs, inspect body/cape vertex groups and weight maps, verify hatch hinge clearance, and capture any required preview renders before FBX export.
+A `PASS` is a structural acceptance result for the generated Blender scene only. It does not prove that armor deforms correctly, that the mesh is visually acceptable, that a Unity Humanoid mapping succeeds, or that an FBX imports into VRChat. Inspect the generated `.blend` in Blender: pose the limbs, inspect body/cape vertex groups and weight maps, verify hatch hinge clearance, and capture any required preview renders before FBX export.
 
 ## Scope and limitations
 
