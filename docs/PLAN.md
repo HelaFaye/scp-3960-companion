@@ -40,7 +40,7 @@ A small (target height 0.310 m) dark hooded mechanical companion avatar, plus a 
 
 ### Not yet demonstrated
 
-- Blender 4.5.18 LTS has executed the procedural builder and evaluated-geometry reporter in headless CI. Exact PR-head run [50225351948](https://github.com/HelaFaye/scp-3960-companion/actions/runs/50225351948) passed all 13 structural checks and measured 0.309972763 m. Visual topology/deformation review, mechanical pose inspection, and FBX export/import remain unverified.
+- Blender 4.5.18 LTS and 5.2.5 LTS have both executed the procedural builder, structural/pose reporter, FBX export and clean-process re-import, and six CPU preview renders in CI. Exact PR-head run [50232843748](https://github.com/HelaFaye/scp-3960-companion/actions/runs/50232843748) passed both Blender jobs and all four Python versions. Each Blender version passed 18 structural/pose checks, 11 FBX re-import checks, and 6 preview renders; evaluated height was 0.309972763 m. Unity import, Humanoid mapping, broad mechanical-clearance review, and VRChat runtime gates remain open.
 - The Unity project, Animator Controllers, VRC Avatar Descriptor, Contacts, PhysBones, and uploaded avatar do not exist yet.
 - The OSC transport has not been tested against a real VRChat client.
 - Exact PR-head CI run [50225351948](https://github.com/HelaFaye/scp-3960-companion/actions/runs/50225351948) and push run [50225347237](https://github.com/HelaFaye/scp-3960-companion/actions/runs/50225347237) passed on commit `6802f76ab65840c6aa73aeb5500962d3bad1a333`. The existing Python 3.10–3.13 matrix passed alongside the new Blender 4.5.18 headless acceptance job. This does not compile Unity C# or qualify AArch64, VRChat, Waydroid, GPU, or physical hardware.
@@ -91,7 +91,7 @@ Tasks:
 **Acceptance gate:**
 - A push produces a completed green workflow with visible job steps.
 - Every Python matrix version installs the package, passes all unit tests, and completes the dry run.
-- The dedicated CI job now runs the builder and structural reporter in Blender 4.5.18 LTS; the exact PR-head run passed 13/13 structural checks. Python `py_compile` remains a separate syntax-only check.
+- The two dedicated CI jobs execute the builder, structural/pose reporter, FBX round-trip validator, and six preview renders in Blender 4.5.18 and 5.2.5. Exact PR-head run [50232843748](https://github.com/HelaFaye/scp-3960-companion/actions/runs/50232843748) passed all jobs; Python py_compile remains a separate syntax-only check.
 - CI failure reports are diagnosable from job logs.
 
 ### Phase 1 — Make the Python controller safe and deterministic
@@ -124,7 +124,7 @@ Tasks:
 **Priority:** P0 · **First visual milestone**
 
 Tasks:
-- Run the builder headlessly in CI on Blender 4.5 LTS and inspect the result interactively. The Blender 4.5.18 LTS CI execution is complete; run compatibility smoke tests on Blender 5.2 LTS separately.
+- Run the builder headlessly in CI on Blender 4.5 LTS and inspect the result interactively. Blender 4.5.18 and 5.2.5 both pass headless build, structural/pose validation, FBX round trip, and six-view CPU preview gates. Continue broader interactive topology/deformation and material review.
 - Add a build mode that does not delete a user's scene by surprise (explicit scene-reset confirmation/flag or a dedicated clean file workflow).
 - Generate a machine-readable build report containing object names, mesh counts, material values, rig bones, and evaluated world-space bounds.
 - Measure the complete evaluated character height and verify the 0.310 m target. If the exact target is not met, fix the geometry rather than scaling the exported avatar blindly.
@@ -136,9 +136,9 @@ Tasks:
 
 **Acceptance gate:**
 - Blender 4.5.18 LTS runs the builder and reporter without exceptions in CI; exact PR-head run [50225351948](https://github.com/HelaFaye/scp-3960-companion/actions/runs/50225351948) passed 13/13 structural checks.
-- The report measures 0.309972763 m against the 0.310 m ±0.002 m target.
-- Blender 5.2 compatibility, interactive visual inspection, topology/deformation review, and preview renders remain open.
-- Preview renders show the specified silhouette and the chest interior.
+- Both Blender 4.5.18 and 5.2.5 reports measure 0.309972763 m against the 0.310 m ±0.002 m target.
+- Both versions pass 18 structural/pose checks, 11 FBX re-import checks, and 6 CPU preview renders.
+- The preview set covers front, side, three-quarter, open hatch, face close-up, and articulated pose. Full top/rear/bottom inspection and detailed topology/deformation review remain open.
 - All named materials and expected material channels match the specification.
 - The scene contains no unintended objects or conventional power/wiring geometry in the chest cavity.
 
@@ -147,20 +147,18 @@ Tasks:
 **Priority:** P0 · **Required before Unity import**
 
 Tasks:
-- Review the current whole-body auto-weighted mesh. Mechanical polycarbonate armor should not deform like skin across joint boundaries.
-- Prefer rigid bone parenting or explicit per-part vertex groups for chest, pelvis, bracers, greaves, boots, joints, rods, and head components. Reserve deforming chains for the cape and any genuinely flexible fabric.
-- Confirm left/right bone orientation and names; correct the A-pose toward a Humanoid-compatible T-pose while preserving the character's compact design.
-- Test elbow, shoulder, hip, and knee articulation at representative angles. Check for gaps, intersections, detached rods, and armor distortion.
-- Verify cape weights and the `Cape_01`–`Cape_03` chain. Add collision checks for legs and floor.
-- Verify the chest door origin is at the hinge, its parent is the Chest bone, and its animation opens and closes without moving the chest shell.
-- Export FBX through a reproducible Blender operator/script. Export the armature and its intended children, apply the required transforms, and omit leaf bones.
-- Store a test FBX as a CI artifact for inspection before deciding whether to commit a binary export.
+- The body is now bound using one-hot, full-weight rigid bone groups per mechanical component instead of blended automatic weights. CI verifies all 5,232 body vertices have exactly one intended rigid-bone assignment; continue human pose/clearance inspection before treating the armor as qualified.
+- Mechanical polycarbonate parts are kept rigid; the cape is a separate flexible skinned mesh weighted to Cape_01 through Cape_03.
+- The arms are aligned into a level T-pose and the rest-pose vertical alignment is checked in Blender CI. Unity Humanoid mapping remains outstanding.
+- CI applies representative shoulder, elbow, hip, knee, and hood rotations. It verifies the five target rigid groups move and sampled within-group distances remain unchanged (maximum observed error about 4.1e-8 m). This checks rigid shape preservation, not all collision gaps/intersections; broader pose and clearance review remains open.
+- CI verifies nonzero cape weights on Cape_01 through Cape_03 and measurable cape deformation (about 0.02265 m in the test pose). Leg/floor collisions and full motion clearance still require inspection.
+- The door is parented to a dedicated Chest_Hatch hinge bone beneath Chest; it rotates around that bone's local Y axis (the vertical hinge axis). CI checks closed/open/closed frames and FBX-preserved bone animation, and the open-hatch preview shows the door swung away from the rune cavity.
+- FBX export is part of the Blender validation invocation. It exports the armature and intended meshes without leaf bones, then imports the result into a fresh Blender process and verifies object names, scale, required bones, one-hot rigid weights, cape weights/modifier, hatch hinge hierarchy, and animation channels. The FBX remains a CI artifact and is not committed to source control.
 
 **Acceptance gate:**
-- Test poses pass without armor tearing or cross-joint weight bleed.
-- Cape and hood chains behave independently of rigid armor.
-- The hatch action produces a correct closed-open-closed sequence.
-- FBX imports into a clean Unity test project with expected object names, scale, and armature hierarchy.
+- Blender 4.5.18 and 5.2.5 CI pose diagnostics preserve sampled rigid-part distances (error about 4.1e-8 m) and demonstrate measurable cape deformation.
+- The hatch closed/open/closed animation is parented to the vertical Chest_Hatch hinge bone; its armature animation survives FBX re-import.
+- Both versions pass 11 FBX re-import checks for object hierarchy, required bones, scale, weights, cape modifier, and hatch animation. Unity FBX import and Humanoid configuration remain outstanding, so Phase 3 is not closed.
 
 ### Phase 4 — Build a minimal, version-pinned Unity avatar project
 

@@ -51,10 +51,19 @@ A `PASS` is a structural acceptance result for the generated Blender scene only.
 - Unity Humanoid mapping, Avatar Dynamics, Contact calibration, avatar Build & Test, and real-client OSC remain separate gates.
 ## CI execution and current evidence
 
-The existing `.github/workflows/ci.yml` includes a dedicated `blender-acceptance` job. It runs Blender **4.5.18 LTS** headlessly on Ubuntu 24.04, downloads the official Linux archive, verifies its published SHA-256, runs the builder and reporter in a disposable `--factory-startup` process, and uploads the generated `.blend`, JSON report, and log as the `scp3960-blender-acceptance` artifact (14-day retention).
+The existing .github/workflows/ci.yml includes two pinned Blender jobs. Both run headlessly on Ubuntu 24.04, download the official Linux archive, verify its published SHA-256, execute the builder and structural/pose reporter in a disposable --factory-startup process, export FBX, import it in a second clean Blender process, render six CPU QA views, and upload the project, FBX, reports, previews, and logs (14-day retention).
 
-The exact current PR-head run [50225351948](https://github.com/HelaFaye/scp-3960-companion/actions/runs/50225351948) and push run [50225347237](https://github.com/HelaFaye/scp-3960-companion/actions/runs/50225347237) both passed. Blender 4.5.18 LTS (build hash `4b433dc91dcc`) completed the build and all **13 of 13** structural checks. The measured evaluated height was **0.309972763 m**, within the 0.310 m ±0.002 m target. The report includes 6,062 evaluated vertices, all required bones, assigned body/cape weights, nonzero Cape_01/02/03 cape influences, Chest-bone hatch parenting, and closed-open-closed hatch motion.
+The exact current PR-head run [50232843748](https://github.com/HelaFaye/scp-3960-companion/actions/runs/50232843748) and push run [50232835826](https://github.com/HelaFaye/scp-3960-companion/actions/runs/50232835826) both passed on commit a692f68e8ec32e693ff523026e1c780bb1e35c57. Blender results:
 
-Download the [CI-generated Blender project and JSON report](https://github.com/HelaFaye/scp-3960-companion/actions/runs/50225351948/artifacts/17195031814) from the workflow artifact. The artifact is retained for 14 days.
+| Runtime | Source-scene checks | FBX re-import checks | Preview renders | Evaluated height |
+|---|---:|---:|---:|---:|
+| Blender 4.5.18 LTS | 18/18 | 11/11 | 6/6 | 0.309972763 m |
+| Blender 5.2.5 LTS | 18/18 | 11/11 | 6/6 | 0.309972763 m |
 
-This CI result is structural acceptance only. It does not prove visual quality, rigid-armor deformation, joint clearances, topology suitability, a valid FBX export/import, Unity Humanoid mapping, or VRChat behavior.
+Both source reports verify a level arm T-pose, all 5,232 body vertices assigned exactly one full-weight rigid bone group, no unweighted or blended rigid vertices, measurable movement of the arm/leg/hood test groups, and cape displacement of approximately 0.02265 m while sampled rigid group distances stay unchanged within about 4.1e-8 m.
+
+The hatch is bone-parented to Chest_Hatch, a child of Chest. It rotates around the hinge bone's local Y axis (the vertical hinge axis), closed at frames 1 and 40 and open at frame 20 (about -1.43117 rad). The FBX re-import report confirms the bone hierarchy and four quaternion rotation curves survive export. The open-hatch preview shows the door swung away from the rune cavity.
+
+Download the [Blender 4.5.18 artifact](https://github.com/HelaFaye/scp-3960-companion/actions/runs/50232835826/artifacts/17198506695) and [Blender 5.2.5 compatibility artifact](https://github.com/HelaFaye/scp-3960-companion/actions/runs/50232835826/artifacts/17197628953). Each contains the .blend, .fbx, structural JSON, FBX re-import JSON, six PNG previews, and logs; artifacts are retained for 14 days.
+
+A structural/pose/FBX/render pass is still not a Unity or VRChat qualification. It does not prove Unity FBX import, Humanoid mapping, all joint-clearance/collision cases, avatar Build & Test, Contact calibration, or live VRChat OSC behavior.

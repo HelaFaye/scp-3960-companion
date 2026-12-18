@@ -59,10 +59,10 @@ Identify the intended architecture, OS, toolchain, SDK, client, and configuratio
 
 ### Blender model
 
-- Inspect \`blender/scp_3960_builder.py\` before changing it. The existing CI workflow runs the builder and structural reporter in pinned Blender 4.5.18 LTS; \`py_compile\` remains syntax-only. Review the exact CI artifact/report when changing the builder.
+- Inspect \`blender/scp_3960_builder.py\` before changing it. The existing CI workflow runs the builder, structural/pose reporter, FBX export/re-import, and six preview renders on pinned Blender 4.5.18 LTS and 5.2.5 LTS; \`py_compile\` remains syntax-only. Review both exact CI artifacts/reports when changing the builder.
 - Never clear or replace a user's active Blender scene without an explicit, clearly scoped action. Prefer a separate clean file or an explicit builder option.
 - Measure evaluated world-space model bounds after modifiers; the 0.310 m target must be verified, not assumed.
-- Validate rigid armor parenting/weights, joint clearances, cape deformation, and chest-hatch hinge motion. Mechanical armor is not soft deforming skin.
+- Mechanical armor uses one-hot full-weight rigid bone groups; the cape is a separate flexible skinned mesh. CI exercises representative arm/leg/hood/cape poses and verifies rigid group pair distances, but broad manual clearance/topology review remains necessary. The hatch rotates around local Y of the vertical Chest_Hatch child bone beneath Chest; keep this animation on the armature action so FBX export/import retains it.
 - Keep the chest cutaway free of conventional wires, cables, and power-source geometry in accordance with the supplied character specification.
 - Do not commit generated \`.blend\`, \`.fbx\`, renders, textures, or other binaries unless intentionally approved and provenance/redistribution terms are recorded.
 
