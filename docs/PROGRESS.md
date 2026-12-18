@@ -67,4 +67,13 @@
 - Exact PR-head run [50214596045](https://github.com/HelaFaye/scp-3960-companion/actions/runs/50214596045) succeeded for Python 3.10, 3.11, 3.12, and 3.13. Each job ran 28 tests (112 total passing test executions), and passed package installation, JSON validation, controller dry-run, scp3960-probe --help, Python compileall, Blender script Python syntax, deployment fixtures, and git diff --check.
 - Reviewed all four final job logs: Node 20 deprecation warnings = 0; other warnings = 0.
 - Unity C# compilation, the new Validate Controller Heartbeat menu command, Animator preview, avatar Build & Test, real VRChat OSC, and Orange Pi/hardware qualification remain unverified.
-- Repository visibility checked through GitHub metadata is currently public, not private as originally requested. The connected GitHub tool exposes repository reads but no visibility mutation; no further change was made. This is an outstanding privacy/configuration action for the repository owner.
+- Repository visibility remains public as deliberately configured by the owner to restore availability of GitHub-hosted Actions runners. Do not treat this as an accidental exposure or change visibility without an explicit new instruction.
+
+## Blender structural acceptance reporter — 2026-12-18
+
+- Added \`blender/validate_scp_3960.py\`. It is intended to run in the same Blender process after the procedural builder and records evaluated world-space bounds after modifiers, target height tolerance, required bone presence, body/cape Armature modifiers and vertex weights, actual cape chain bone influences, Chest bone parent, and hatch rotations at frames 1/20/40.
+- The reporter writes JSON and optionally a \`.blend\` to explicit paths; existing outputs are protected unless \`--force\` is passed. Failed checks return a nonzero status while preserving outputs for diagnosis.
+- Added \`docs/blender-validation.md\` with a Blender 4.5 LTS background/factory-startup command. This is important because the builder calls \`read_factory_settings(use_empty=True)\` and resets the current file. Do not run the builder in an existing user project.
+- Updated the root \`AGENTS.md\`, README, avatar setup checklist, and existing CI syntax step to include the reporter. GitHub Actions only syntax-checks the two Blender Python files; it does not execute Blender.
+- The current task environment has no Blender executable, Unity Editor, C# compiler, \`.blend\` file, or complete VCC project. No geometry report, Unity compile, or runtime test has been produced.
+- The repository is public because the owner deliberately changed it to public to restore GitHub-hosted Actions runner availability. This is a current owner-configured setting, not an unaddressed privacy defect.
