@@ -79,3 +79,12 @@
 - Updated the root `AGENTS.md`, README, avatar setup checklist, and existing CI syntax step to include the reporter. GitHub Actions only syntax-checks the two Blender Python files; it does not execute Blender.
 - The current task environment has no Blender executable, Unity Editor, C# compiler, `.blend` file, or complete VCC project. No geometry report, Unity compile, or runtime test has been produced.
 - The repository is public because the owner deliberately changed it to public to restore GitHub-hosted Actions runner availability. This is a current owner-configured setting, not an unaddressed privacy defect.
+
+
+## Final PR-head validation and patch-range CI correction — 2026-12-18
+
+- Fixed the whitespace CI gate to compare the actual changed patch range. PR events now check base...head; push events check before..head. Checkout fetches full history to make those refs available. Added a shell-syntax check for scripts/check.sh.
+- The first range-aware PR run correctly failed on three trailing whitespace lines in Markdown header metadata. Replaced those soft line-break spaces with explicit paragraph breaks. Re-ran a direct GitHub PR diff audit: 0 added lines have trailing whitespace.
+- Exact current PR-head run [50221518560](https://github.com/HelaFaye/scp-3960-companion/actions/runs/50221518560) completed successfully on Python 3.10, 3.11, 3.12, and 3.13. Each job ran 28 tests, for 112 passing test executions total. Both Blender scripts passed syntax compilation; config validation, controller dry-run, probe CLI, Python compileall, VexRock deployment fixtures, and patch-range whitespace checks passed. All final job logs reported 0 warnings and 0 errors.
+- Reviewed Blender 4.5 API documentation for evaluated object geometry and temporary mesh ownership; the reporter uses evaluated objects and clears temporary meshes. Added the official Blender API references to docs/blender-validation.md.
+- The latest PR head is green and mergeable, but remains unmerged. The new Blender reporter has not been executed in Blender; no measured geometry/rig report exists yet. The Unity helper remains uncompiled and unrun in a VCC project; no avatar Build & Test or live VRChat OSC test has occurred.
