@@ -69,14 +69,14 @@ The installer creates a per-user virtual environment, preserves an existing conf
 ## Repository layout
 
 ~~~text
-blender/                  Procedural model and rig builder
+blender/                  Procedural model builder and acceptance reporter
 unity/                    Unity Editor source overlay (not a full Unity project)
 config/                   Desktop and VexRock example configurations
 deploy/vexrock/           systemd user service
 scripts/                  Host preflight and user-service installer
 src/scp3960/              OSC state machine, config validation, CLI/runtime, read-only probe
 tests/                    Config, controller, UDP protocol and deployment tests
-docs/                     Avatar integration, OSC verification, architecture and edge deployment
+docs/                     Avatar, OSC, Blender validation, architecture and edge deployment
 AGENTS.md                 Repository-wide contributor/agent instructions
 .github/workflows/        Python, Blender syntax and deployment-script CI
 ~~~
