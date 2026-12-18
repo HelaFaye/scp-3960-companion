@@ -223,6 +223,288 @@ namespace SCP3960.EditorTools
                 "OK");
         }
 
+        [MenuItem("SCP-3960/Validate Controller Heartbeat")]
+        private static void Validate()
+        {
+            VRCAvatarDescriptor descriptor = Selection.activeGameObject == null
+                ? null
+                : Selection.activeGameObject.GetComponentInParent<VRCAvatarDescriptor>();
+
+            if (descriptor == null)
+            {
+                Fail(
+                    "Select the avatar root or one of its children before running this command.");
+                return;
+            }
+
+            var passed = new List<string>();
+            var failed = new List<string>();
+            void Check(bool condition, string description)
+            {
+                (condition ? passed : failed).Add(description);
+            }
+
+            Animator avatarAnimator = descriptor.GetComponentInParent<Animator>();
+            Check(avatarAnimator != null, "Avatar Animator exists on or above the descriptor.");
+            if (avatarAnimator == null)
+            {
+                ShowValidationResult(passed, failed);
+                return;
+            }
+
+            VRCAvatarDescriptor.CustomAnimLayer[] descriptorLayers =
+                descriptor.baseAnimationLayers;
+            Check(descriptorLayers != null, "Avatar playable-layer configuration exists.");
+            if (descriptorLayers == null)
+            {
+                ShowValidationResult(passed, failed);
+                return;
+            }
+
+            int fxIndex = Array.FindIndex(
+                descriptorLayers,
+                layer => layer.type == VRCAvatarDescriptor.AnimLayerType.FX);
+            Check(fxIndex >= 0, "Avatar Descriptor has an FX playable layer.");
+            if (fxIndex < 0)
+            {
+                ShowValidationResult(passed, failed);
+                return;
+            }
+
+            AnimatorController controller =
+                descriptorLayers[fxIndex].animatorController as AnimatorController;
+            Check(controller != null, "FX layer references an editable AnimatorController.");
+            if (controller == null)
+            {
+                ShowValidationResult(passed, failed);
+                return;
+            }
+
+            string controllerPath = AssetDatabase.GetAssetPath(controller).Replace('\\', '/');
+            Check(
+                controllerPath.StartsWith("Assets/", StringComparison.Ordinal),
+                "FX Animator Controller is an editable project asset.");
+            if (!controllerPath.StartsWith("Assets/", StringComparison.Ordinal))
+            {
+                ShowValidationResult(passed, failed);
+                return;
+            }
+
+            AnimatorControllerParameter heartbeatAnimatorParameter =
+                controller.parameters.FirstOrDefault(
+                    parameter => parameter.name == HeartbeatParameter);
+            Check(
+                heartbeatAnimatorParameter != null &&
+                heartbeatAnimatorParameter.type == AnimatorControllerParameterType.Bool,
+                "Animator defines ControllerHeartbeat as a Bool.");
+
+            AnimatorControllerLayer[] layers = controller.layers;
+            int layerIndex = Array.FindIndex(layers, layer => layer.name == LayerName);
+            Check(layerIndex >= 0, "Generated SCP-3960 heartbeat FX layer exists.");
+            if (layerIndex < 0)
+            {
+                ShowValidationResult(passed, failed);
+                return;
+            }
+
+            AnimatorControllerLayer heartbeatLayer = layers[layerIndex];
+            AnimatorStateMachine stateMachine = heartbeatLayer.stateMachine;
+            Check(stateMachine != null, "Generated heartbeat state machine exists.");
+            if (stateMachine == null)
+            {
+                ShowValidationResult(passed, failed);
+                return;
+            }
+
+            AnimatorState falseState = stateMachine.states
+                .Select(child => child.state)
+                .FirstOrDefault(state => state != null && state.name == StateFalseName);
+            AnimatorState trueState = stateMachine.states
+                .Select(child => child.state)
+                .FirstOrDefault(state => state != null && state.name == StateTrueName);
+            Check(falseState != null, "Heartbeat False state exists.");
+            Check(trueState != null, "Heartbeat True state exists.");
+            Check(
+                stateMachine.defaultState == falseState && falseState != null,
+                "Heartbeat False is the state-machine default.");
+
+            if (falseState != null && trueState != null)
+            {
+                CheckDriver(falseState, false, Check);
+                CheckDriver(trueState, true, Check);
+                CheckTransition(falseState, trueState, Check);
+                CheckTransition(trueState, falseState, Check);
+            }
+
+            Check(
+                Mathf.Abs(heartbeatLayer.defaultWeight - 1.0f) < 0.001f,
+                "Generated heartbeat FX layer default weight is 1.");
+
+            VRCExpressionParameters expressionParameters = descriptor.expressionParameters;
+            Check(expressionParameters != null, "Avatar has an Expression Parameters asset.");
+            if (expressionParameters != null)
+            {
+                VRCExpressionParameters.Parameter? parameter = expressionParameters.parameters
+                    ?.Where(item => item.name == HeartbeatParameter)
+                    .Select(item => (VRCExpressionParameters.Parameter?)item)
+                    .FirstOrDefault();
+
+                Check(
+                    parameter.HasValue &&
+                    parameter.Value.valueType == VRCExpressionParameters.ValueType.Bool,
+                    "Expression Parameters defines ControllerHeartbeat as a Bool.");
+                Check(
+                    parameter.HasValue &&
+                    !parameter.Value.networkSynced &&
+                    !parameter.Value.saved,
+                    "ControllerHeartbeat is unsynced and unsaved.");
+            }
+
+            Transform marker = avatarAnimator.transform.Find(ClockObjectName);
+            Check(marker != null, "Heartbeat clock marker is a direct child of the avatar Animator.");
+            if (marker != null)
+            {
+                Check(
+                    marker.GetComponents<Component>().Length == 1 && marker.childCount == 0,
+                    "Heartbeat clock marker contains only its Transform and no children.");
+
+                try
+                {
+                    string markerPath = GetRelativeAnimationPath(
+                        avatarAnimator.transform, marker);
+                    if (falseState != null)
+                    {
+                        CheckClockClip(falseState.motion as AnimationClip, markerPath, controllerPath, Check,
+                            "Heartbeat False");
+                    }
+                    if (trueState != null)
+                    {
+                        CheckClockClip(trueState.motion as AnimationClip, markerPath, controllerPath, Check,
+                            "Heartbeat True");
+                    }
+                }
+                catch (InvalidOperationException exc)
+                {
+                    Check(false, "Heartbeat marker hierarchy is valid: " + exc.Message);
+                }
+            }
+
+            ShowValidationResult(passed, failed);
+        }
+
+        private static void CheckDriver(
+            AnimatorState state,
+            bool expectedValue,
+            Action<bool, string> check)
+        {
+            VRCAvatarParameterDriver driver = state.behaviours
+                .OfType<VRCAvatarParameterDriver>()
+                .FirstOrDefault();
+            string stateName = state.name;
+
+            check(driver != null, stateName + " state has an Avatar Parameter Driver.");
+            if (driver == null)
+            {
+                return;
+            }
+
+            check(driver.localOnly, stateName + " driver is Local Only.");
+            List<VRC_AvatarParameterDriver.Parameter> operations = driver.parameters
+                .Where(parameter => parameter.name == HeartbeatParameter)
+                .ToList();
+
+            check(
+                operations.Count == 1 &&
+                operations[0].type == VRC_AvatarParameterDriver.ChangeType.Set &&
+                Mathf.Abs(operations[0].value - (expectedValue ? 1.0f : 0.0f)) < 0.001f,
+                stateName + " driver sets ControllerHeartbeat to " +
+                (expectedValue ? "true" : "false") + ".");
+        }
+
+        private static void CheckTransition(
+            AnimatorState from,
+            AnimatorState to,
+            Action<bool, string> check)
+        {
+            AnimatorStateTransition[] matches = from.transitions
+                .Where(transition => transition.destinationState == to)
+                .ToArray();
+
+            check(
+                matches.Length == 1,
+                from.name + " has exactly one transition to " + to.name + ".");
+            if (matches.Length != 1)
+            {
+                return;
+            }
+
+            AnimatorStateTransition transition = matches[0];
+            check(
+                transition.hasExitTime &&
+                Mathf.Abs(transition.exitTime - 1.0f) < 0.001f &&
+                transition.hasFixedDuration &&
+                Mathf.Abs(transition.duration) < 0.001f,
+                from.name + " -> " + to.name + " is a zero-blend exit-time transition.");
+        }
+
+        private static void CheckClockClip(
+            AnimationClip clip,
+            string markerPath,
+            string controllerPath,
+            Action<bool, string> check,
+            string label)
+        {
+            check(clip != null, label + " clock animation clip exists.");
+            if (clip == null)
+            {
+                return;
+            }
+
+            string clipPath = AssetDatabase.GetAssetPath(clip).Replace('\\', '/');
+            string expectedFolder =
+                Path.GetDirectoryName(controllerPath).Replace('\\', '/') +
+                "/" + GeneratedFolderName + "/";
+            check(
+                clipPath.StartsWith(expectedFolder, StringComparison.Ordinal),
+                label + " clip is stored in the reserved generated folder.");
+            check(
+                Mathf.Abs(clip.length - HeartbeatPeriodSeconds) < 0.02f,
+                label + " clip duration is 0.5 seconds.");
+
+            EditorCurveBinding binding = AnimationUtility.GetCurveBindings(clip)
+                .FirstOrDefault(candidate =>
+                    candidate.path == markerPath &&
+                    candidate.type == typeof(Transform) &&
+                    candidate.propertyName == "m_LocalPosition.x");
+            check(
+                binding.type == typeof(Transform),
+                label + " clip animates the heartbeat clock marker's local X position.");
+        }
+
+        private static void ShowValidationResult(List<string> passed, List<string> failed)
+        {
+            string report =
+                "SCP-3960 heartbeat validation: " +
+                (failed.Count == 0 ? "PASS" : "FAIL") + "\n" +
+                "Passed: " + passed.Count + "\n" +
+                "Failed: " + failed.Count;
+
+            if (failed.Count > 0)
+            {
+                report += "\n\nFailures:\n- " + string.Join("\n- ", failed);
+                Debug.LogError(report);
+            }
+            else
+            {
+                Debug.Log("[SCP-3960] " + report + "\n- " + string.Join("\n- ", passed));
+            }
+
+            EditorUtility.DisplayDialog(
+                "SCP-3960 Heartbeat Validation",
+                report,
+                "OK");
+        }
+
         private static AnimatorState GetOrCreateState(
             AnimatorStateMachine stateMachine, string stateName)
         {
