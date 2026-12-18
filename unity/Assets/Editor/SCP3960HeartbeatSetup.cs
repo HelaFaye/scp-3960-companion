@@ -344,19 +344,23 @@ namespace SCP3960.EditorTools
             Check(expressionParameters != null, "Avatar has an Expression Parameters asset.");
             if (expressionParameters != null)
             {
-                VRCExpressionParameters.Parameter? parameter = expressionParameters.parameters
-                    ?.Where(item => item.name == HeartbeatParameter)
-                    .Select(item => (VRCExpressionParameters.Parameter?)item)
-                    .FirstOrDefault();
+                VRCExpressionParameters.Parameter[] expressionParameterList =
+                    expressionParameters.parameters ??
+                    Array.Empty<VRCExpressionParameters.Parameter>();
+                int expressionParameterIndex = Array.FindIndex(
+                    expressionParameterList,
+                    item => item.name == HeartbeatParameter);
+                bool hasExpressionParameter = expressionParameterIndex >= 0;
 
                 Check(
-                    parameter.HasValue &&
-                    parameter.Value.valueType == VRCExpressionParameters.ValueType.Bool,
+                    hasExpressionParameter &&
+                    expressionParameterList[expressionParameterIndex].valueType ==
+                    VRCExpressionParameters.ValueType.Bool,
                     "Expression Parameters defines ControllerHeartbeat as a Bool.");
                 Check(
-                    parameter.HasValue &&
-                    !parameter.Value.networkSynced &&
-                    !parameter.Value.saved,
+                    hasExpressionParameter &&
+                    !expressionParameterList[expressionParameterIndex].networkSynced &&
+                    !expressionParameterList[expressionParameterIndex].saved,
                     "ControllerHeartbeat is unsynced and unsaved.");
             }
 
