@@ -1,7 +1,7 @@
 # Implementation Plan
 
 **Status:** prototype roadmap  
-**Last reviewed:** 2026-12-17  
+**Last reviewed:** 2026-12-18  
 **Target:** one verified SCP-3960-inspired VRChat avatar and one reliable local OSC controller first; edge deployment and multiple instances only after that baseline passes.
 
 This plan deliberately separates source-code checks, Blender/Unity validation, live VRChat integration, and hardware qualification. Passing one layer does not imply that a later layer works.
@@ -42,7 +42,7 @@ A small (target height 0.310 m) dark hooded mechanical companion avatar, plus a 
 - The Blender builder has not been executed in Blender or checked for evaluated bounds, topology, deformations, or a valid FBX.
 - The Unity project, Animator Controllers, VRC Avatar Descriptor, Contacts, PhysBones, and uploaded avatar do not exist yet.
 - The OSC transport has not been tested against a real VRChat client.
-- GitHub Actions runner allocation is functioning again. Exact PR-head CI run [50212737322](https://github.com/HelaFaye/scp-3960-companion/actions/runs/50212737322) passed all four Python versions (3.10–3.13), with 28 tests per version. The current branch also contains subsequent Unity heartbeat helper hardening; its newest exact-head CI result must be checked before merge.
+- GitHub Actions runner allocation is functioning again. Exact PR-head CI run [50212737322](https://github.com/HelaFaye/scp-3960-companion/actions/runs/50212737322) passed all four Python versions (3.10–3.13), with 28 tests per version. Subsequent commits extend the Unity heartbeat helper with a read-only asset validator and update the AGENTS/roadmap/procedures; inspect the newest exact-head CI result before merge. The Python workflow does not compile Unity C#.
 - Waydroid, ARM64 Android client compatibility, MI50 rendering, memory use, concurrency, and thermals are all unverified.
 
 ### Code-level issue to resolve before live control
@@ -331,7 +331,7 @@ Residual protocol constraint: the heartbeat shows that avatar parameter output i
 
 Added a Unity Editor source overlay and a listen-only probe as the next integration gate:
 
-- `unity/Assets/Editor/SCP3960HeartbeatSetup.cs` adds a separate generated FX layer with two heartbeat states. It requires an editable custom FX Animator Controller; it does not replace a default/package controller or overwrite unrelated layers.
+- `unity/Assets/Editor/SCP3960HeartbeatSetup.cs` adds a separate generated FX layer with two heartbeat states. It requires an editable custom FX Animator Controller; it does not replace a default/package controller or overwrite unrelated layers. A separate **Validate Controller Heartbeat** menu command checks the generated assets without mutating them.
 - `ControllerHeartbeat` is added as a Bool Expression Parameter marked unsaved and not network-synced. The two states use local-only Avatar Parameter Driver behaviors to set alternating values on state entry.
 - The marker child is parented under the avatar Animator root and the two 0.5-second clips provide a timed state loop. The 0.5-second state duration is above VRChat's documented 0.02-second minimum guidance for reliable state-behavior execution. The helper must still be compiled and inspected in the actual Unity/VCC project; this repository does not contain a complete Unity project.
 - `scp3960-probe` listens only. It requires exact sender IPv4 filtering and verifies the six expected avatar parameters, exact OSC types, at least one heartbeat transition, and a fresh heartbeat at sample end. It does not send bot inputs or enable movement.
@@ -362,3 +362,13 @@ Official VRChat docs reviewed on 2026-12-18:
 - Build & Test supports OSC but does not persist generated OSC configuration files to disk. Published avatars use a local per-avatar config when present; otherwise VRChat generates a default config.
 
 These source-level checks do not compile the C# helper. This repository has no complete Unity project or pinned VCC package cache; the current execution environment also has no Unity Editor or C# compiler. Unity compilation, Animator preview, Build & Test, and real-client OSC remain manual integration gates.
+
+
+## 10. Additional Unity helper validation and documentation recovery — 2026-12-18
+
+- The supplied shared AGENTS.md template has been adapted into the root file. The resulting guidance now explicitly requires current branch/worktree/ref inspection, evidence-led changes, plan/progress/handoff maintenance, exact PR-head CI/log checks, non-duplicated CI workflows, periodic dependency/upstream review, read-only-first hardware practice, and living AGENTS.md maintenance. ESP32/GBA-only examples were intentionally omitted.
+- A source-level follow-up hardened the heartbeat helper: the timing marker is parented directly under the avatar Animator, clip bindings are relative to that Animator root, generated clips live in a reserved folder, and unrelated clips/assets with colliding names are not overwritten.
+- Added **SCP-3960 → Validate Controller Heartbeat**. It is read-only and checks the generated FX layer/default state, two Bool parameter-driver actions and Local Only flags, alternating transitions, expression parameter type/sync/save flags, clock marker location, clip location, curve binding, and clip duration. It is a Unity-side validator, not a substitute for actual Unity compilation or VRChat runtime testing.
+- The original full implementation roadmap was restored from its last intact Git revision after the document had been accidentally replaced with a progress-log copy. The distinction is restored: docs/PLAN.md is the roadmap; docs/PROGRESS.md is the chronological record.
+- Official docs were rechecked on 2026-12-18: VRChat SDK 3.10.7 remains on Unity 2022.3; supported Unity is 2022.3.22f1; Avatar Parameter Driver state behaviors run on state entry, with documented guidance to allow at least 0.02 seconds across the state and adjacent transitions; the generated period is 0.5 seconds. OSC outputs are change-driven. Build & Test supports OSC but does not persist generated config files; published avatars use per-avatar local config when present, otherwise a default config is generated.
+- Exact C# compilation, Animator preview, invocation of the new Unity validator, Build & Test, and real one-client OSC remain unverified. The execution environment does not contain Unity/Unity Hub or a C# compiler, and this repository does not contain a complete VCC project or SDK package cache.
