@@ -1,7 +1,9 @@
 # Progress — VexRock-targeted companion
 
-**Updated:** 2026-12-18  
-**Working branch:** feat/vexrock-arm64-runtime  
+**Updated:** 2026-12-18
+
+**Working branch:** feat/vexrock-arm64-runtime
+
 **Platform repository reviewed:** HelaFaye/OrangePi5P-Gaming-Armbian main at 4ee7545db6b72574098cd827b14cade1de92ae5b
 
 ## Platform audit
