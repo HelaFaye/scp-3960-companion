@@ -2,6 +2,7 @@ name: CI
 on:
   push:
   pull_request:
+  workflow_dispatch:
 permissions:
   contents: read
 jobs:
@@ -25,6 +26,8 @@ jobs:
         run: |
           python -m json.tool config/example.json > /dev/null
           python -m json.tool config/vexrock.example.json > /dev/null
+      - name: Check Unity FBX importer source contract
+        run: python -m unittest discover -s tests -p 'test_unity_import_contract.py' -v
       - name: Run tests
         run: python -m unittest discover -s tests -v
       - name: Check controller dry run
@@ -72,13 +75,21 @@ jobs:
           set -euo pipefail
           archive="blender-${BLENDER_VERSION}-linux-x64.tar.xz"
           base_url="https://download.blender.org/release/Blender4.5"
-          curl --fail --location --retry 5 --retry-all-errors --retry-delay 3 \
-            --user-agent "SCP3960-CI/1.0" \
-            "${base_url}/${archive}" --output "${RUNNER_TEMP}/${archive}"
-          curl --fail --location --retry 5 --retry-all-errors --retry-delay 3 \
-            --user-agent "SCP3960-CI/1.0" \
-            "${base_url}/blender-${BLENDER_VERSION}.sha256" \
-            --output "${RUNNER_TEMP}/blender-${BLENDER_VERSION}.sha256"
+          fallback_base_url="https://mirror.clarkson.edu/blender/release/Blender${BLENDER_VERSION%.*}"
+          download_with_retry() {
+            curl --fail --location --retry 5 --retry-all-errors --retry-delay 3 \
+              --user-agent "SCP3960-CI/1.0" "$1" --output "$2"
+          }
+          if ! download_with_retry "${base_url}/${archive}" "${RUNNER_TEMP}/${archive}"; then
+            echo "::warning::Primary Blender download host failed; trying the Blender project's Clarkson mirror."
+            download_with_retry "${fallback_base_url}/${archive}" "${RUNNER_TEMP}/${archive}"
+          fi
+          if ! download_with_retry "${base_url}/blender-${BLENDER_VERSION}.sha256" \
+              "${RUNNER_TEMP}/blender-${BLENDER_VERSION}.sha256"; then
+            echo "::warning::Primary Blender checksum host failed; retrieving the checksum from the same official mirror."
+            download_with_retry "${fallback_base_url}/blender-${BLENDER_VERSION}.sha256" \
+              "${RUNNER_TEMP}/blender-${BLENDER_VERSION}.sha256"
+          fi
           expected_sha256="$(
             grep -F "${archive}" "${RUNNER_TEMP}/blender-${BLENDER_VERSION}.sha256" |
               grep -Eo '[[:xdigit:]]{64}' | head -n 1
@@ -200,13 +211,21 @@ jobs:
           set -euo pipefail
           archive="blender-${BLENDER_VERSION}-linux-x64.tar.xz"
           base_url="https://download.blender.org/release/Blender5.2"
-          curl --fail --location --retry 5 --retry-all-errors --retry-delay 3 \
-            --user-agent "SCP3960-CI/1.0" \
-            "${base_url}/${archive}" --output "${RUNNER_TEMP}/${archive}"
-          curl --fail --location --retry 5 --retry-all-errors --retry-delay 3 \
-            --user-agent "SCP3960-CI/1.0" \
-            "${base_url}/blender-${BLENDER_VERSION}.sha256" \
-            --output "${RUNNER_TEMP}/blender-${BLENDER_VERSION}.sha256"
+          fallback_base_url="https://mirror.clarkson.edu/blender/release/Blender${BLENDER_VERSION%.*}"
+          download_with_retry() {
+            curl --fail --location --retry 5 --retry-all-errors --retry-delay 3 \
+              --user-agent "SCP3960-CI/1.0" "$1" --output "$2"
+          }
+          if ! download_with_retry "${base_url}/${archive}" "${RUNNER_TEMP}/${archive}"; then
+            echo "::warning::Primary Blender download host failed; trying the Blender project's Clarkson mirror."
+            download_with_retry "${fallback_base_url}/${archive}" "${RUNNER_TEMP}/${archive}"
+          fi
+          if ! download_with_retry "${base_url}/blender-${BLENDER_VERSION}.sha256" \
+              "${RUNNER_TEMP}/blender-${BLENDER_VERSION}.sha256"; then
+            echo "::warning::Primary Blender checksum host failed; retrieving the checksum from the same official mirror."
+            download_with_retry "${fallback_base_url}/blender-${BLENDER_VERSION}.sha256" \
+              "${RUNNER_TEMP}/blender-${BLENDER_VERSION}.sha256"
+          fi
           expected_sha256="$(
             grep -F "${archive}" "${RUNNER_TEMP}/blender-${BLENDER_VERSION}.sha256" |
               grep -Eo '[[:xdigit:]]{64}' | head -n 1
@@ -295,5 +314,79 @@ jobs:
         with:
           name: scp3960-blender-52-compatibility
           path: ${{ runner.temp }}/scp3960-blender-52-compatibility/
+          if-no-files-found: warn
+          retention-days: 14
+
+  unity-license-check:
+    runs-on: ubuntu-slim
+    outputs:
+      available: ${{ steps.detect.outputs.available }}
+    steps:
+      - name: Detect Unity license configuration
+        id: detect
+        shell: bash
+        env:
+          UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
+          UNITY_SERIAL: ${{ secrets.UNITY_SERIAL }}
+        run: |
+          if [[ -n "${UNITY_LICENSE}" || -n "${UNITY_SERIAL}" ]]; then
+            echo "available=true" >> "${GITHUB_OUTPUT}"
+            echo "Unity Editor import tests are enabled."
+          else
+            echo "available=false" >> "${GITHUB_OUTPUT}"
+            echo "::notice::Unity Editor import job is skipped because no UNITY_LICENSE or UNITY_SERIAL secret is configured."
+          fi
+
+  unity-editor-import:
+    needs: [blender-acceptance, unity-license-check]
+    if: ${{ needs.unity-license-check.outputs.available == 'true' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    permissions:
+      contents: read
+      checks: write
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Download Blender 4.5.18 FBX artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: scp3960-blender-acceptance
+          path: ${{ runner.temp }}/scp3960-blender-acceptance
+
+      - name: Prepare Unity import test project
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p unity-ci-project/Assets/SCP3960
+          cp unity/Assets/Editor/SCP3960UnityImport.cs \
+            unity-ci-project/Assets/Tests/Editor/SCP3960UnityImport.cs
+          cp "${RUNNER_TEMP}/scp3960-blender-acceptance/scp-3960.fbx" \
+            unity-ci-project/Assets/SCP3960/scp-3960.fbx
+          test -s unity-ci-project/Assets/Tests/Editor/SCP3960UnityImport.cs
+          test -s unity-ci-project/Assets/SCP3960/scp-3960.fbx
+
+      - name: Compile and execute FBX import tests in Unity 2022.3.22f1
+        uses: game-ci/unity-test-runner@v4
+        id: unity-tests
+        env:
+          UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
+          UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
+          UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
+          UNITY_SERIAL: ${{ secrets.UNITY_SERIAL }}
+        with:
+          projectPath: unity-ci-project
+          unityVersion: 2022.3.22f1
+          testMode: editmode
+          artifactsPath: artifacts/unity-import-test-results
+          githubToken: ${{ secrets.GITHUB_TOKEN }}
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: scp3960-unity-import-test-results
+          path: |
+            ${{ steps.unity-tests.outputs.artifactsPath }}
+            unity-ci-project/Library/SCP3960/
           if-no-files-found: warn
           retention-days: 14

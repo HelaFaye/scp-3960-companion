@@ -15,7 +15,9 @@ The controller provides **near-field contact-reactive steering** from the avatar
 
 **Prototype; deployment files are present, but no Orange Pi / MI50 / Waydroid / live VRChat qualification is claimed.**
 
-The Python package and tests are green in the CI matrix. Dedicated headless Blender 4.5.18 LTS and 5.2.5 LTS jobs now run the builder, structural/pose checks, FBX export and clean-process re-import, and six CPU-rendered preview views. Exact PR-head run [50232843748](https://github.com/HelaFaye/scp-3960-companion/actions/runs/50232843748) and push run [50232835826](https://github.com/HelaFaye/scp-3960-companion/actions/runs/50232835826) both passed. On both versions, the scene passed 18/18 checks, FBX re-import passed 11/11, and previews passed 6/6. The measured height was 0.309973 m. The body has 5,232 vertices each assigned to one full-weight rigid bone; the cape deforms on its three-bone chain; the hatch rotates around a dedicated vertical Chest_Hatch hinge bone and remains animated after FBX re-import. The generated .blend, .fbx, reports, previews, and logs are available in the [4.5.18 artifact](https://github.com/HelaFaye/scp-3960-companion/actions/runs/50232835826/artifacts/17198506695) and [5.2.5 artifact](https://github.com/HelaFaye/scp-3960-companion/actions/runs/50232835826/artifacts/17197628953). The Unity source overlay now includes explicit selected-FBX Humanoid mapping and a read-only importer validator (`SCP3960UnityImport.cs`), plus the existing heartbeat FX helper. Python CI has source-contract tests for the 19-bone mapping and validator coverage, but the C# tools have not been compiled or executed in Unity because this repository is not a full VCC project and no licensed Unity Editor runner is configured. Unity FBX import, Avatar Definition, material appearance, Contacts, PhysBones, avatar Build & Test, upload, live OSC, and physical Orange Pi/MI50 operation remain unverified.
+The Python package and tests are green in the CI matrix. Dedicated headless Blender 4.5.18 LTS and 5.2.5 LTS jobs run the builder, structural/pose checks, FBX export/re-import, and six CPU-rendered previews. Both versions passed 18/18 structure/pose, 11/11 FBX, and 6/6 preview checks; measured height was 0.309973 m. The body has 5,232 one-hot rigid-weight vertices, the cape deforms on its three-bone chain, and the vertical Chest_Hatch animation survives FBX round-trip. The generated project, FBX, reports, previews, and logs are in the Blender CI artifacts.
+
+The Unity source overlay includes explicit selected-FBX Humanoid mapping and a read-only importer validator, plus the heartbeat FX helper. A separate `unity-ci-project/` now provides an actual Unity 2022.3.22f1 EditMode test harness for the importer: it consumes the exact same-run Blender FBX, compiles the importer, calls its non-interactive import API, and checks Unity's generated Avatar and validation report. The GameCI job is gated by a Unity Personal `UNITY_LICENSE` or Professional `UNITY_SERIAL` Actions secret. After configuring it, launch the workflow from **Actions → CI → Run workflow**. **Until a license secret is configured, this Unity Editor job is skipped and no Unity import/compiler pass is claimed.** The production VRChat SDK integration, heartbeat helper compilation with VRChat packages, Avatar Descriptor, material appearance review, Contacts/PhysBones, Build & Test, upload, live OSC, and physical Orange Pi/MI50 operation remain unverified.
 
 VexRock (HelaFaye/OrangePi5P-Gaming-Armbian) currently has diagnostics and Armbian build work in progress. The pinned desktop/kernel baseline and image customization are in open, stacked PRs #10 and #9; the VexRock main branch does not yet contain a bootable image build. The service described here is intended for a provisioned AArch64 Armbian system and does not assume those PRs have merged.
 
@@ -70,7 +72,8 @@ The installer creates a per-user virtual environment, preserves an existing conf
 
 ~~~text
 blender/                  Procedural model builder and acceptance reporter
-unity/                    Unity Editor source overlay (not a full Unity project)
+unity/                    Unity Editor source overlay (not the production VCC project)
+unity-ci-project/         Minimal, license-gated Unity 2022.3.22f1 import test harness
 config/                   Desktop and VexRock example configurations
 deploy/vexrock/           systemd user service
 scripts/                  Host preflight and user-service installer
@@ -78,7 +81,7 @@ src/scp3960/              OSC state machine, config validation, CLI/runtime, rea
 tests/                    Config, controller, UDP protocol and deployment tests
 docs/                     Avatar, OSC, Blender validation, architecture and edge deployment
 AGENTS.md                 Repository-wide contributor/agent instructions
-.github/workflows/        Python matrix, Blender 4.5/5.2 rig + FBX + visual acceptance, deployment CI
+.github/workflows/        Python matrix, dual-Blender rig/FBX/render acceptance, optional licensed Unity Editor import CI
 ~~~
 
 ## References

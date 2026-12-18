@@ -113,6 +113,8 @@ namespace SCP3960.EditorTools
             public string avatarName;
             public bool avatarIsValid;
             public bool avatarIsHuman;
+            public bool animatorComponentAddedForValidation;
+            public string validationAnimatorObjectName;
             public float measuredHeightMeters;
             public float targetHeightMeters;
             public float maximumTPoseVerticalDeltaMeters;
@@ -138,12 +140,57 @@ namespace SCP3960.EditorTools
                 return;
             }
 
+            string confirmation =
+                "This changes Rig import settings on the selected FBX only. It will set the " +
+                "Animation Type to Humanoid, apply the explicit SCP-3960 bone map, preserve " +
+                "the full transform hierarchy (including cape and hatch bones), and reimport " +
+                "the model. Existing custom mapping for this FBX will be replaced. Continue?";
+            if (!EditorUtility.DisplayDialog(
+                    "Prepare SCP-3960 Humanoid Import",
+                    confirmation,
+                    "Apply Mapping",
+                    "Cancel"))
+            {
+                return;
+            }
+
+            if (!TryPrepareFbxImport(assetPath, out string errorMessage))
+            {
+                Fail(errorMessage);
+                return;
+            }
+
+            Debug.Log("[SCP-3960] Applied explicit Humanoid mapping and reimported " + assetPath);
+            EditorUtility.DisplayDialog(
+                "SCP-3960 Humanoid Mapping Applied",
+                "Unity has reimported the selected FBX. Run SCP-3960 / Validate Selected FBX " +
+                "Import next. This operation does not create a VRC Avatar Descriptor or " +
+                "qualify the avatar for VRChat.",
+                "OK");
+        }
+
+        /// <summary>
+        /// Applies the SCP-3960 Humanoid mapping to an FBX under Assets.
+        /// This non-interactive entry point is also used by the version-pinned Unity CI test.
+        /// </summary>
+        public static bool TryPrepareFbxImport(string assetPath, out string errorMessage)
+        {
+            errorMessage = null;
+            if (string.IsNullOrWhiteSpace(assetPath) ||
+                !assetPath.StartsWith("Assets/", StringComparison.Ordinal) ||
+                !string.Equals(Path.GetExtension(assetPath), ".fbx",
+                    StringComparison.OrdinalIgnoreCase))
+            {
+                errorMessage = "The model path must be an FBX inside this Unity project's Assets folder.";
+                return false;
+            }
+
             var importer = AssetImporter.GetAtPath(assetPath) as ModelImporter;
             GameObject model = AssetDatabase.LoadAssetAtPath<GameObject>(assetPath);
             if (importer == null || model == null)
             {
-                Fail("Unity could not load this FBX as a ModelImporter asset.");
-                return;
+                errorMessage = "Unity could not load " + assetPath + " as a ModelImporter asset.";
+                return false;
             }
 
             HashSet<string> sourceNames = new HashSet<string>(
@@ -159,34 +206,20 @@ namespace SCP3960.EditorTools
 
             if (missingSourceBones.Length > 0)
             {
-                Fail(
-                    "The selected FBX does not contain the expected SCP-3960 rig nodes: " +
-                    string.Join(", ", missingSourceBones) + ". No importer settings were changed.");
-                return;
-            }
-
-            string confirmation =
-                "This changes Rig import settings on the selected FBX only. It will set the " +
-                "Animation Type to Humanoid, apply the explicit SCP-3960 bone map, preserve " +
-                "the full transform hierarchy (including cape and hatch bones), and reimport " +
-                "the model. Existing custom mapping for this FBX will be replaced. Continue?";
-            if (!EditorUtility.DisplayDialog(
-                    "Prepare SCP-3960 Humanoid Import",
-                    confirmation,
-                    "Apply Mapping",
-                    "Cancel"))
-            {
-                return;
+                errorMessage =
+                    "The FBX does not contain the expected SCP-3960 rig nodes: " +
+                    string.Join(", ", missingSourceBones) + ". No importer settings were changed.";
+                return false;
             }
 
             string[] missingRequiredMappings = MissingRequiredHumanNames(
                 HumanoidMappings.Select(item => HumanTrait.BoneName[(int)item.HumanBone]));
             if (missingRequiredMappings.Length > 0)
             {
-                Fail(
+                errorMessage =
                     "The explicit mapping does not cover Unity's required Humanoid bones: " +
-                    string.Join(", ", missingRequiredMappings) + ".");
-                return;
+                    string.Join(", ", missingRequiredMappings) + ".";
+                return false;
             }
 
             try
@@ -209,22 +242,24 @@ namespace SCP3960.EditorTools
                 importer.optimizeGameObjects = false;
                 importer.humanDescription = description;
                 importer.SaveAndReimport();
-
                 AssetDatabase.Refresh();
-                Debug.Log(
-                    "[SCP-3960] Applied explicit Humanoid mapping and reimported " + assetPath);
-                EditorUtility.DisplayDialog(
-                    "SCP-3960 Humanoid Mapping Applied",
-                    "Unity has reimported the selected FBX. Run SCP-3960 / Validate Selected FBX " +
-                    "Import next. This operation does not create a VRC Avatar Descriptor or " +
-                    "qualify the avatar for VRChat.",
-                    "OK");
+                return true;
             }
             catch (Exception exception)
             {
                 Debug.LogException(exception);
-                Fail("Unity could not apply the Humanoid import settings: " + exception.Message);
+                errorMessage = "Unity could not apply the Humanoid import settings: " +
+                               exception.Message;
+                return false;
             }
+        }
+
+        /// <summary>
+        /// Runs the read-only FBX acceptance checks and returns their JSON report.
+        /// </summary>
+        public static string ValidateFbxImportJson(string assetPath)
+        {
+            return JsonUtility.ToJson(BuildReport(assetPath), true);
         }
 
         [MenuItem("SCP-3960/Validate Selected FBX Import")]
@@ -351,14 +386,26 @@ namespace SCP3960.EditorTools
                     ", cape=" + objectNames.Contains(CapeObjectName) +
                     ", hatch door=" + objectNames.Contains(HatchObjectName) + ".");
 
+                // An imported FBX prefab can contain a rig and Avatar sub-asset without
+                // containing an Animator component. GetBoneTransform is an Animator API,
+                // so attach one only to this disposable instance when the prefab has none.
+                // Never add components to the imported model asset or a user scene object.
                 Animator animator = instance.GetComponentInChildren<Animator>(true);
-                if (animator != null && avatar != null)
+                if (animator == null)
                 {
-                    // Apply the imported Avatar to the temporary validation instance only.
-                    animator.avatar = avatar;
+                    animator = instance.AddComponent<Animator>();
+                    report.animatorComponentAddedForValidation = true;
                 }
-                bool canQueryHumanoid = animator != null && avatar != null &&
-                                        avatar.isValid && avatar.isHuman;
+                report.validationAnimatorObjectName = animator.gameObject.name;
+
+                bool canQueryHumanoid = avatar != null && avatar.isValid && avatar.isHuman;
+                if (canQueryHumanoid)
+                {
+                    // Configure and rebind the temporary Animator before querying Mecanim bones.
+                    animator.enabled = true;
+                    animator.avatar = avatar;
+                    animator.Rebind();
+                }
                 var missingHumanoidBones = new List<string>();
                 if (canQueryHumanoid)
                 {

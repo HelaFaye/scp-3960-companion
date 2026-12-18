@@ -173,12 +173,13 @@ Tasks:
 - Run its read-only validator and review JSON scale, Avatar validity, required Mecanim bones, T-pose, meshes, material assignments/properties, and hatch-animation report. Then inspect the FBX manually in Unity's Configure Avatar view.
 - Create FX Animator assets for `HoodWiggle` and `ChestHatchOpen`, with explicit defaults and transitions.
 - Use the additive Editor tools `unity/Assets/Editor/SCP3960UnityImport.cs` and `unity/Assets/Editor/SCP3960HeartbeatSetup.cs` for the selected-FBX import contract and local-only `ControllerHeartbeat` loop. Compile and inspect both in the pinned Unity/VRChat SDK project; do not treat Python source-contract tests as Unity qualification.
+- Run the test-only `unity-ci-project/` through the license-gated GameCI `unity-editor-import` job. It imports the exact Blender CI FBX in Unity 2022.3.22f1, compiles the importer source, applies the shared Humanoid import API, and asserts the generated Avatar and complete validator report. A skipped job means Unity license secrets are not configured; it is not a passing gate.
 - Add the VRC Avatar Descriptor, viewpoint, expression parameters only where needed, and a minimal avatar menu only if it improves testability.
 - Keep avatar-specific source and package manifests in a stable directory; do not check in personal upload credentials.
 
 **Acceptance gate:**
-- Unity imports the FBX without missing scripts, missing materials, or rig errors.
-- The Unity-side validator passes and its report is reviewed; Avatar Definition / Humanoid validation also passes in the actual Configure view.
+- The license-gated GameCI Unity 2022.3.22f1 EditMode test imports the exact Blender artifact, compiles the C# importer, generates a valid Humanoid Avatar, and passes every importer report check.
+- The Unity-side validator report is reviewed; Avatar Definition / Humanoid validation also passes in the actual Configure view.
 - Viewpoint aligns with the face after coordinate conversion.
 - Animator parameters drive hood wiggle and chest hatch reliably.
 - A local SDK Build & Test avatar loads without errors.
@@ -301,9 +302,9 @@ Controller hardening (Phase 1) and Blender verification (Phase 2) can proceed in
 
 ## 6. Immediate next actions
 
-1. **Import the exact CI FBX into a clean VCC project:** use Unity 2022.3.22f1 and VRChat SDK 3.10.7; copy both Editor tools and the approved FBX into the project's `Assets/` directory.
-2. **Prepare and validate Humanoid mapping:** run `Prepare Selected FBX Humanoid Mapping`, then `Validate Selected FBX Import`. Review the JSON report, open Configure Avatar, verify T-pose and every mapped bone, and inspect custom hatch/cape/hood transforms.
-3. **Compile and validate the heartbeat Editor tool:** run `SCP-3960 → Configure Controller Heartbeat`, then its read-only validator; inspect the FX layer and ensure unrelated layers/assets remain intact.
+1. **Enable the Unity Editor CI gate:** create a Personal `.ulf` license in Unity Hub and add `UNITY_LICENSE`, `UNITY_EMAIL`, and `UNITY_PASSWORD` as repository Actions secrets, or add Professional `UNITY_EMAIL`, `UNITY_PASSWORD`, and `UNITY_SERIAL`. Never commit or share the secret values.
+2. **Launch Unity CI manually:** open **Actions → CI → Run workflow**, select `fix/unity-importer-temporary-animator`, and run it. Confirm the `unity-editor-import` job is no longer skipped, then inspect its Unity 2022.3.22f1 EditMode result and `unity-ci-import-report.json` artifact.
+3. **Open the production VCC project:** use Unity 2022.3.22f1 / VRChat SDK 3.10.7, copy both production Editor tools and the approved FBX into `Assets/`, inspect Configure Avatar/T-pose/material appearance, then configure and validate the heartbeat FX tool.
 4. **Inspect materials and avatar assembly:** compare imported albedo/metallic/smoothness/emission against Blender, create the VRC Avatar Descriptor and viewpoint, and run a local SDK Build & Test.
 5. **Run `scp3960-probe` against one Build & Test avatar:** use the default-generated OSC config for a local test; verify all six output types and heartbeat alternation before enabling movement.
 6. **Calibrate Contacts:** measure receiver geometry against the imported 0.310 m avatar and controlled sender-avatar positions.
