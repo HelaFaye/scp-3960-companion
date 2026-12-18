@@ -512,13 +512,14 @@ def run_validation() -> dict[str, Any]:
         angles: dict[str, float] = {}
         for label, frame in (("closed_start", 1), ("open_mid", 20), ("closed_end", 40)):
             scene.frame_set(frame)
-            angles[label] = float(hinge.rotation_euler.z) if hinge is not None else 0.0
+            angles[label] = float(hinge.rotation_euler.y) if hinge is not None else 0.0
 
         scene.frame_set(original_frame)
         hatch = {
             "action": rig.animation_data.action.name if rig is not None and rig.animation_data and rig.animation_data.action else None,
             "hinge_bone": "Chest_Hatch",
-            "rotation_z_radians": angles,
+            "rotation_y_radians": angles,
+            "hinge_axis": "Chest_Hatch local Y (vertical bone axis)",
         }
         hatch_ok = (
             abs(angles["closed_start"]) <= 0.05
@@ -529,7 +530,7 @@ def run_validation() -> dict[str, Any]:
             "hatch_animation",
             hatch_ok,
             (
-                f"Z rotation at frames 1/20/40: {angles['closed_start']:.4f}, "
+                f"Vertical hinge Y rotation at frames 1/20/40: {angles['closed_start']:.4f}, "
                 f"{angles['open_mid']:.4f}, {angles['closed_end']:.4f} rad."
             ),
         )

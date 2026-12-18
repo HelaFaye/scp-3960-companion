@@ -393,12 +393,15 @@ def make_chest_door(armor: bpy.types.Material, rig: bpy.types.Object) -> bpy.typ
     # the rotation on the armature action channel so FBX/Unity can preserve it.
     hinge = rig.pose.bones["Chest_Hatch"]
     hinge.rotation_mode = "XYZ"
-    hinge.rotation_euler.z = 0.0
-    hinge.keyframe_insert(data_path="rotation_euler", index=2, frame=1, group="Chest Hatch")
-    hinge.rotation_euler.z = math.radians(-82.0)
-    hinge.keyframe_insert(data_path="rotation_euler", index=2, frame=20, group="Chest Hatch")
-    hinge.rotation_euler.z = 0.0
-    hinge.keyframe_insert(data_path="rotation_euler", index=2, frame=40, group="Chest Hatch")
+    # A Blender bone's local Y axis follows its head-to-tail direction. The
+    # hinge bone is vertical, so rotate about local Y to swing the door sideways
+    # around its vertical hinge rather than pitching it down over the cavity.
+    hinge.rotation_euler.y = 0.0
+    hinge.keyframe_insert(data_path="rotation_euler", index=1, frame=1, group="Chest Hatch")
+    hinge.rotation_euler.y = math.radians(-82.0)
+    hinge.keyframe_insert(data_path="rotation_euler", index=1, frame=20, group="Chest Hatch")
+    hinge.rotation_euler.y = 0.0
+    hinge.keyframe_insert(data_path="rotation_euler", index=1, frame=40, group="Chest Hatch")
     return door
 
 
