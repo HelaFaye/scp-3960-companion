@@ -30,7 +30,7 @@ The command does not write a `.blend` or report into the repository. The reporte
 
 ## Reported acceptance checks
 
-The JSON report includes the Blender version, evaluated world-space min/max/dimensions, measured height, mesh object names, armature weighting statistics, chest-hatch rotations, and individual pass/fail items.
+The JSON report includes the Blender version, evaluated world-space min/max/dimensions, measured height, mesh object names, armature weighting statistics, chest-hatch rotations, and individual pass/fail items. The measurement uses the evaluated dependency graph and evaluated objects so animation/modifier state is included; it creates a temporary mesh with Object.to_mesh() and releases it with Object.to_mesh_clear(). See the official Blender [Dependency Graph API](https://docs.blender.org/api/4.5/bpy.types.Depsgraph.html) and [Object API](https://docs.blender.org/api/4.5/bpy.types.Object.html).
 
 It currently checks:
 
