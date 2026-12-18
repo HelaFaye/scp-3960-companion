@@ -42,7 +42,7 @@ A small (target height 0.310 m) dark hooded mechanical companion avatar, plus a 
 - The Blender builder has not been executed in Blender or checked for evaluated bounds, topology, deformations, or a valid FBX.
 - The Unity project, Animator Controllers, VRC Avatar Descriptor, Contacts, PhysBones, and uploaded avatar do not exist yet.
 - The OSC transport has not been tested against a real VRChat client.
-- The GitHub Actions workflow currently fails before job steps appear in the Actions API. Treat CI as unverified until the runner produces normal step records and a green run.
+- GitHub Actions fails before job steps appear in the Actions API on both `ubuntu-latest` and `ubuntu-slim`: four matrix jobs each receive `runner_id: 0`, no runner name, and no steps. The latest diagnostic run is [50206513577](https://github.com/HelaFaye/scp-3960-companion/actions/runs/50206513577). Treat CI as unverified until runner allocation is restored and normal step records plus a green run are available.
 - Waydroid, ARM64 Android client compatibility, MI50 rendering, memory use, concurrency, and thermals are all unverified.
 
 ### Code-level issue to resolve before live control
