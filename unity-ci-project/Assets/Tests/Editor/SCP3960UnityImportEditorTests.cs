@@ -40,8 +40,10 @@ namespace SCP3960.UnityImport.EditorTests
         [Test]
         public void BlenderFbxImportsAsValidHumanoidAndPassesAcceptance()
         {
-            Assert.That(File.Exists(FbxAssetPath), Is.True,
-                "The Blender CI artifact must be copied to " + FbxAssetPath);
+            string absoluteFbxPath = Path.Combine(
+                Application.dataPath, "SCP3960", "scp-3960.fbx");
+            Assert.That(File.Exists(absoluteFbxPath), Is.True,
+                "The Blender CI artifact must be copied to " + absoluteFbxPath);
 
             AssetDatabase.ImportAsset(FbxAssetPath, ImportAssetOptions.ForceUpdate);
 
@@ -56,7 +58,8 @@ namespace SCP3960.UnityImport.EditorTests
             string reportJson = SCP3960UnityImport.ValidateFbxImportJson(FbxAssetPath);
             ImportReport report = JsonUtility.FromJson<ImportReport>(reportJson);
 
-            string reportDirectory = Path.Combine("Library", "SCP3960");
+            string projectRoot = Path.GetDirectoryName(Application.dataPath);
+            string reportDirectory = Path.Combine(projectRoot, "Library", "SCP3960");
             Directory.CreateDirectory(reportDirectory);
             File.WriteAllText(
                 Path.Combine(reportDirectory, "unity-ci-import-report.json"),
