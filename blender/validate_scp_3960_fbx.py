@@ -226,7 +226,11 @@ def main() -> int:
     for imported_action in bpy.data.actions:
         action_inventory.append({
             "name": imported_action.name,
-            "groups": [group.name for group in imported_action.groups],
+            "groups": sorted({
+                curve.group.name
+                for curve in imported_action.fcurves
+                if curve.group is not None
+            }),
             "fcurves": [
                 {
                     "data_path": curve.data_path,
