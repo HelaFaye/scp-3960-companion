@@ -1,5 +1,5 @@
 [build-system]
-requires = ["setuptools>=68"]
+requires = ["setuptools>=77"]
 build-backend = "setuptools.build_meta"
 
 [project]
@@ -8,12 +8,14 @@ version = "0.1.0"
 description = "A safety-bounded VRChat OSC companion controller for a procedural SCP-3960 avatar."
 readme = "README.md"
 requires-python = ">=3.10"
-license = { file = "LICENSE" }
+license = "CC-BY-SA-3.0"
+license-files = ["LICENSE"]
 authors = [{ name = "HelaFaye" }]
 dependencies = ["python-osc>=1.8.3,<2"]
 
 [project.scripts]
 scp3960 = "scp3960.cli:main"
+scp3960-probe = "scp3960.probe:main"
 
 [tool.setuptools.packages.find]
 where = ["src"]
