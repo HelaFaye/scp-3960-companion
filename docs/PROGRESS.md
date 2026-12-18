@@ -1,6 +1,6 @@
 # Progress — VexRock-targeted companion
 
-**Updated:** 2026-12-17  
+**Updated:** 2026-12-18  
 **Working branch:** feat/vexrock-arm64-runtime  
 **Platform repository reviewed:** HelaFaye/OrangePi5P-Gaming-Armbian main at 4ee7545db6b72574098cd827b14cade1de92ae5b
 
@@ -47,3 +47,15 @@
 - Official VRChat docs support the state-entry Avatar Parameter Driver model and change-driven avatar OSC output. The Unity helper remains uncompiled/unrun in this environment.
 - Exact PR-head CI run [50212541147](https://github.com/HelaFaye/scp-3960-companion/actions/runs/50212541147) passed on Python 3.10, 3.11, 3.12, and 3.13. Each job ran 28 tests (112 successful test executions across the matrix), including real localhost UDP listener tests, and passed package installation, both JSON configs, controller dry-run, `scp3960-probe --help`, Python compileall, Blender Python syntax, VexRock deployment fixtures, and whitespace validation.
 - Still unverified: Unity Editor compilation, generated Animator inspection, Build & Test, published-avatar parameter output, live `scp3960-probe` run, Orange Pi install, and hardware/client qualification. Python/UDP CI tests validate the probe's listener behavior with synthetic packets, not an actual VRChat client.
+
+
+## Unity helper hardening, template alignment, and roadmap recovery — 2026-12-18
+
+- Reworked root AGENTS.md against the newly supplied shared engineering template. It now includes repository reconnaissance, small evidence-led changes, exact target validation, maintaining plans/progress/handoffs, CI integration rather than duplication, upstream/version review, read-only-first physical safety, careful Git workflow, and living AGENTS maintenance. ESP32- and GBA-specific sample guidance was omitted as irrelevant.
+- Hardened unity/Assets/Editor/SCP3960HeartbeatSetup.cs: clock marker is parented to the Avatar Animator transform; clip binding path is calculated relative to that Animator; generated clips go in SCP3960_Generated; existing unrelated clips and conflicting non-empty marker objects are preserved and reported, rather than overwritten.
+- Added the read-only **SCP-3960 → Validate Controller Heartbeat** Unity Editor command. It checks generated FX layer/state/default state, Bool parameter driver operations and Local Only flags, transition timing, Expression Parameters type/saved/sync flags, clock marker hierarchy, generated clip path, curve binding, and duration. No Unity compilation or invocation of this validator has been run here.
+- Updated unity/README.md and docs/osc-verification.md with the two-menu procedure and correct Build & Test semantics: Build & Test supports OSC, but does not persist generated config files to disk; the default generated output configuration is sufficient for a local test. A published avatar uses its per-avatar local OSC config when present.
+- Restored the complete multi-phase implementation roadmap in docs/PLAN.md from the intact parent revision after an earlier documentation update had accidentally replaced it with a duplicate of the progress log. The roadmap and progress record are now separate again.
+- Rechecked official VRChat documentation for SDK 3.10.7 / Unity 2022.3.22f1, Avatar Parameter Driver state-entry execution and timing guidance, and OSC change-driven output / Build & Test config behavior. See the official links in docs/PLAN.md and docs/osc-verification.md.
+- Still unverified: Unity C# compilation against the actual SDK 3.10.7 package, generated Animator preview, invocation of the Unity validator, avatar Build & Test, real VRChat OSC output/probe, Orange Pi installation, and physical hardware/client qualification. The current repository remains a Unity source overlay only.
+- The current exact-head GitHub Actions run must be checked after these commits. Python/host CI cannot compile or qualify the Unity/VRChat layer.
