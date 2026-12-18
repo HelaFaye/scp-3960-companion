@@ -42,7 +42,7 @@ A small (target height 0.310 m) dark hooded mechanical companion avatar, plus a 
 - The Blender builder has not been executed in Blender or checked for evaluated bounds, topology, deformations, or a valid FBX.
 - The Unity project, Animator Controllers, VRC Avatar Descriptor, Contacts, PhysBones, and uploaded avatar do not exist yet.
 - The OSC transport has not been tested against a real VRChat client.
-- GitHub Actions fails before job steps appear in the Actions API on both `ubuntu-latest` and `ubuntu-slim`: four matrix jobs each receive `runner_id: 0`, no runner name, and no steps. The latest diagnostic run is [50206513577](https://github.com/HelaFaye/scp-3960-companion/actions/runs/50206513577). Treat CI as unverified until runner allocation is restored and normal step records plus a green run are available.
+- GitHub Actions runner allocation was restored after the repository became public. Runs [50210773956](https://github.com/HelaFaye/scp-3960-companion/actions/runs/50210773956) and [50210792227](https://github.com/HelaFaye/scp-3960-companion/actions/runs/50210792227) passed on Python 3.10–3.13. The current branch further adds the Unity heartbeat source overlay and read-only OSC probe; its latest exact-head CI result must be checked before merge.
 - Waydroid, ARM64 Android client compatibility, MI50 rendering, memory use, concurrency, and thermals are all unverified.
 
 ### Code-level issue to resolve before live control
@@ -171,6 +171,7 @@ Tasks:
 - Import the approved FBX and preserve material PBR/emission values.
 - Configure the Humanoid avatar mapping. Keep cape/hood auxiliary bones outside the Humanoid mapping.
 - Create FX Animator assets for `HoodWiggle` and `ChestHatchOpen`, with explicit defaults and transitions.
+- Use the additive Editor helper at `unity/Assets/Editor/SCP3960HeartbeatSetup.cs` to add the separate, local-only `ControllerHeartbeat` loop. Compile and inspect it in the pinned Unity/VRChat SDK project; do not treat source review as Unity qualification.
 - Add the VRC Avatar Descriptor, viewpoint, expression parameters only where needed, and a minimal avatar menu only if it improves testability.
 - Keep avatar-specific source and package manifests in a stable directory; do not check in personal upload credentials.
 
@@ -208,6 +209,7 @@ Tasks:
 Tasks:
 - Start with one official VRChat desktop client, one bot config, and loopback OSC only.
 - Confirm the client's configured receive/output port pair; verify both directions before enabling movement.
+- Run `scp3960-probe` on UDP 9001 before starting the controller. Require all six expected OSC outputs, at least one heartbeat transition, a fresh final heartbeat, correct types, and no unexpected sender packets.
 - Run a supervised test in a private test instance or controlled local environment.
 - Begin with sensor display / dry-run only, then test look control, then low-speed forward movement, then stop-distance tuning.
 - Inject missing packets, delayed packets, duplicate packets, malformed values, process termination, and listener restart.
@@ -217,6 +219,7 @@ Tasks:
 
 **Acceptance gate:**
 - One official client reliably emits the expected parameter messages.
+- The read-only probe returns PASS for the six expected avatar parameters and confirms the alternating heartbeat.
 - One controller instance controls only its configured client.
 - No unbounded movement, stuck axis, repeated trigger, or stale-sensor continuation occurs during fault injection.
 - A supervised 30-minute test completes with recorded logs and no safety-critical failure.
@@ -297,12 +300,12 @@ Controller hardening (Phase 1) and Blender verification (Phase 2) can proceed in
 
 ## 6. Immediate next actions
 
-1. **Complete the VexRock-targeted controller and deployment branch:** finish heartbeat/allowlist tests, install preflight, systemd user unit, and CI.
-2. **Validate this branch in CI:** require the full Python matrix plus local UDP source-filter tests and deployment-script fixtures to pass.
-3. **Build the avatar heartbeat in Unity:** configure the alternating ControllerHeartbeat Bool output, then confirm all six expected OSC output parameters in a real client.
+1. **Verify the new Unity Editor helper in the pinned VCC project:** compile it, inspect the generated FX state machine, and confirm that rerunning it preserves unrelated layers/parameters.
+2. **Run `scp3960-probe` against one Build & Test/published avatar:** verify all six output parameter types and heartbeat alternation before enabling movement.
+3. **Calibrate Contacts:** measure receiver geometry against the actual 0.310 m avatar and controlled sender-avatar positions.
 4. **Execute the Blender builder:** run Blender 4.5 LTS, measure evaluated model bounds, inspect rigid armor weights, cape deformation, and the hatch hinge.
-5. **Validate a single desktop client:** calibrate Contact volumes and test stop behavior, lost heartbeat, missed Contact events, and shutdown.
-6. **Deploy on an actual Armbian/VexRock board:** verify package installation and the user service, then qualify Waydroid networking only if an official client environment is supported.
+5. **Validate one desktop client:** test heartbeat loss, missed Contact events, low-speed movement, and shutdown in a supervised session.
+6. **Deploy on an actual Armbian/VexRock board:** run the read-only preflight, install but do not auto-start the service, verify package/systemd behavior, and only then qualify a measured Waydroid network path if an official client environment is supported.
 
 The VexRock branch has a green CI baseline. The next milestone is one real avatar/client integration check, followed by installation and qualification on an actual Orange Pi. Waydroid, GPU, and multi-client qualification remain subsequent gates.
 
@@ -322,3 +325,18 @@ Implementation on branch `feat/vexrock-arm64-runtime`:
 The exact-head CI run [50210600476](https://github.com/HelaFaye/scp-3960-companion/actions/runs/50210600476) passed all four Python matrix jobs; each ran 20 unit/protocol tests and passed the deployment fixture. No installer has been run on the Orange Pi, no actual systemd service has been enabled, no avatar heartbeat has been validated in VRChat, and no hardware claim is made.
 
 Residual protocol constraint: the heartbeat shows that avatar parameter output is still alive; it does not acknowledge each Contact state-change packet. A lost contact-exit update may leave a latched value active until the avatar emits another change. This is a supervised prototype limitation, not a safety-certified control solution.
+
+
+## 8. Unity heartbeat tooling and OSC probe — 2026-12-18
+
+Added a Unity Editor source overlay and a listen-only probe as the next integration gate:
+
+- `unity/Assets/Editor/SCP3960HeartbeatSetup.cs` adds a separate generated FX layer with two heartbeat states. It requires an editable custom FX Animator Controller; it does not replace a default/package controller or overwrite unrelated layers.
+- `ControllerHeartbeat` is added as a Bool Expression Parameter marked unsaved and not network-synced. The two states use local-only Avatar Parameter Driver behaviors to set alternating values on state entry.
+- The marker child and two 0.5-second clips provide a timed state loop. The helper must still be compiled and inspected in the actual Unity/VCC project; this repository does not contain a complete Unity project.
+- `scp3960-probe` listens only. It requires exact sender IPv4 filtering and verifies the six expected avatar parameters, exact OSC types, at least one heartbeat transition, and a fresh heartbeat at sample end. It does not send bot inputs or enable movement.
+- `docs/osc-verification.md` documents a one-client Build & Test/published-avatar procedure. Stop the live controller while probing because both bind the VRChat output port (UDP 9001).
+
+Official VRChat documentation says state behaviors run on entry to a state, that Avatar Parameter Driver can set Bool values and has a Local Only mode, and that OSC avatar-parameter outputs are sent as their values change. See [State Behaviors](https://creators.vrchat.com/avatars/state-behaviors/) and [OSC Avatar Parameters](https://docs.vrchat.com/docs/osc-avatar-parameters).
+
+Validation of the Python probe belongs in CI. Actual C# compilation, Animator preview, Build & Test, published-avatar OSC configuration, and a real one-client probe still require the pinned Unity/VRChat environment.
