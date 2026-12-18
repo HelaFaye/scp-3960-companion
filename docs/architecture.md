@@ -2,7 +2,7 @@
 
 ## Current data flow
 
-\`\`\`text
+```text
 VRChat Contact Receivers
         │ OSC output: FollowFront / FollowLeft / FollowRight / HeadPat / ChestHatchOpen
         ▼
@@ -15,15 +15,15 @@ python-osc UDP listener ──► validated sensor state ──► bounded follo
                                                         │
                                                         ▼
                                                    VRChat client
-\`\`\`
+```
 
 ## Safety and control boundaries
 
 - Single-client config is the default.
-- OSC listeners bind to \`127.0.0.1\` unless the operator explicitly changes \`listen_host\`.
-- Proximity is clamped to \`0.0–1.0\`; turn and speed outputs are clamped.
+- OSC listeners bind to `127.0.0.1` unless the operator explicitly changes `listen_host`.
+- Proximity is clamped to `0.0–1.0`; turn and speed outputs are clamped.
 - Missing/stale sensor data returns all owned movement axes to zero.
-- \`set_following(False)\` immediately sends neutral axes.
+- `set_following(False)` immediately sends neutral axes.
 - The controller uses official OSC input endpoints and does not patch or inject into the VRChat
   process.
 
