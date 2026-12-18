@@ -303,7 +303,7 @@ Controller hardening (Phase 1) and Blender verification (Phase 2) can proceed in
 1. **Verify the Unity Editor helper in the pinned VCC project:** compile it under Unity 2022.3.22f1 / VRChat SDK 3.10.7, inspect the generated FX state machine, and confirm that rerunning it preserves unrelated layers/parameters and does not overwrite user clips/assets.
 2. **Run `scp3960-probe` against one Build & Test avatar first:** use the default-generated OSC config for a local test, verify all six output parameter types and heartbeat alternation, and only use a published private test avatar if a persistent custom OSC config is required.
 3. **Calibrate Contacts:** measure receiver geometry against the actual 0.310 m avatar and controlled sender-avatar positions.
-4. **Execute the Blender builder:** run Blender 4.5 LTS, measure evaluated model bounds, inspect rigid armor weights, cape deformation, and the hatch hinge.
+4. **Execute the Blender builder and acceptance reporter:** run the isolated command in [blender-validation.md](blender-validation.md) using Blender 4.5 LTS; review the JSON bounds/rig/cape/hatch report and visually inspect armor weights, cape deformation, and hinge clearance before FBX export.
 5. **Validate one desktop client:** test heartbeat loss, missed Contact events, low-speed movement, and shutdown in a supervised session.
 6. **Deploy on an actual Armbian/VexRock board:** run the read-only preflight, install but do not auto-start the service, verify package/systemd behavior, and only then qualify a measured Waydroid network path if an official client environment is supported.
 
@@ -380,3 +380,11 @@ These source-level checks do not compile the C# helper. This repository has no c
 - Exact PR-head run [50214596045](https://github.com/HelaFaye/scp-3960-companion/actions/runs/50214596045) completed successfully on Python 3.10, 3.11, 3.12, and 3.13. Each job ran 28 tests (112 successful test executions) and passed package installation, both JSON config checks, controller dry-run, probe CLI, Python compileall, Blender Python syntax compilation, VexRock deployment fixtures, and whitespace checks.
 - The job logs contained zero Node 20 deprecation warnings and no other warnings. This resolves the observed action-runtime deprecation on this workflow.
 - This CI run is the Python/host validation gate only; it does not compile or run the Unity C# helper. The VCC project, Unity Editor compile, read-only asset validator invocation, avatar Build & Test, and actual VRChat client OSC output remain outstanding manual integration gates.
+
+## 12. Blender acceptance-report tooling — 2026-12-18
+
+- Added \`blender/validate_scp_3960.py\`, a post-build reporter that measures evaluated world-space bounds after modifiers and checks the 0.310 m target (±0.002 m), metric units, required humanoid/secondary bones, armature modifiers and nonzero weights, actual Cape_01/02/03 vertex-group influences, Chest bone parenting, and closed-open-closed hatch rotation at frames 1/20/40.
+- The reporter emits a JSON report and optionally saves the generated \`.blend\`. It refuses to overwrite output files unless \`--force\` is explicit. A failed report still preserves requested outputs for inspection and exits nonzero.
+- Added \`docs/blender-validation.md\` with a single-process background invocation. It uses \`--factory-startup\` because the existing builder calls \`read_factory_settings(use_empty=True)\` and resets the open scene. The builder's documentation and root AGENTS.md now explicitly prohibit running it in an existing user project.
+- Updated the existing CI workflow to syntax-check both Blender scripts. This is Python syntax only; no Blender binary is installed in this task environment and no actual geometry report has been produced yet.
+- The Blender report is a structural first pass, not a substitute for manual topology/deformation, pose, hinge-clearance, render, FBX, Unity Humanoid, or VRChat acceptance.
