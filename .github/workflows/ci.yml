@@ -3,12 +3,6 @@ on:
   push:
   pull_request:
   workflow_dispatch:
-    inputs:
-      moonhues_ref:
-        description: "Exact MoonHues-Palette branch or commit to validate (defaults to the current PR #11 head)"
-        required: false
-        type: string
-        default: "76c256a4f59a335f7b2a829fbaf9f07ba214432d"
 permissions:
   contents: read
 jobs:
@@ -396,50 +390,3 @@ jobs:
             unity-ci-project/Library/SCP3960/
           if-no-files-found: warn
           retention-days: 14
-
-  # Cross-repository validation is opt-in and uses this public repository's
-  # hosted-runner allowance. Private test output is deliberately not published.
-  moonhues-private-validation:
-    if: ${{ github.event_name == 'workflow_dispatch' && inputs.moonhues_ref != '' }}
-    runs-on: ubuntu-slim
-    timeout-minutes: 10
-    steps:
-      - name: Require a read-only MoonHues token
-        shell: bash
-        env:
-          MOONHUES_READ_TOKEN: ${{ secrets.MOONHUES_READ_TOKEN }}
-        run: |
-          if [[ -z "${MOONHUES_READ_TOKEN}" ]]; then
-            echo "::error::Configure the MOONHUES_READ_TOKEN Actions secret with read-only Contents access to HelaFaye/MoonHues-Palette."
-            exit 1
-          fi
-      - name: Check out the requested private MoonHues revision
-        uses: actions/checkout@v7
-        with:
-          repository: HelaFaye/MoonHues-Palette
-          ref: ${{ inputs.moonhues_ref }}
-          token: ${{ secrets.MOONHUES_READ_TOKEN }}
-          path: moonhues
-          persist-credentials: false
-      - name: Run private synthetic tests and dry-run
-        shell: bash
-        working-directory: moonhues
-        run: |
-          if python -m unittest discover -s tests -v > "${RUNNER_TEMP}/moonhues-unit.log" 2>&1; then
-            test_count="$(grep -E '^Ran [0-9]+ tests?' "${RUNNER_TEMP}/moonhues-unit.log" | tail -n 1 | awk '{print $2}')"
-            echo "MoonHues unit tests passed (${test_count:-test count unavailable})."
-          else
-            echo "::error::MoonHues unit tests failed. Detailed output is suppressed to protect private source; inspect through an authorized private channel."
-            exit 1
-          fi
-          if python moonhues_queue.py \
-            --manifest examples/restoration-queue.synthetic.json \
-            --mode selected-first \
-            --select fixture-c \
-            --engine blender \
-            --engine unity > "${RUNNER_TEMP}/moonhues-dry-run.log" 2>&1; then
-            echo "MoonHues synthetic queue dry-run passed."
-          else
-            echo "::error::MoonHues synthetic queue dry-run failed. Detailed output is suppressed to protect private source."
-            exit 1
-          fi
