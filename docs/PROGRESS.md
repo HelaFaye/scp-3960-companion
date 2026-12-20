@@ -186,3 +186,12 @@
 - Latest workflow artifacts: [Blender 4.5.18 acceptance](https://github.com/HelaFaye/scp-3960-companion/actions/runs/50244390052/artifacts/17204205169) and [Blender 5.2.5 compatibility](https://github.com/HelaFaye/scp-3960-companion/actions/runs/50244390052/artifacts/17203092046).
 - `unity-license-check` passed, but `unity-editor-import` was skipped because neither Unity Personal nor Professional license secret is configured. No Unity C# compilation, ModelImporter execution, AvatarBuilder validation, or direct Unity import pass is claimed. The separate production VRChat SDK/VCC and live-client gates also remain open.
 - PR [#3](https://github.com/HelaFaye/scp-3960-companion/pull/3) remains open, unmerged, and mergeable. Earlier GitHub-hosted runner attempts encountered regional HTTP 403 responses from Blender's primary download host. The workflow now has a fallback, and the exact current-head run completed successfully with both Blender archive checksums verified.
+
+
+## MoonHues private-project CI fallback — 2026-12-19
+
+- Investigated MoonHues-Palette PR #11 run [50570832734](https://github.com/HelaFaye/MoonHues-Palette/actions/runs/50570832734): the run completed in seven seconds, its only job had `runner_id: 0`, empty runner name, and no steps. The workflow is enabled. This is pre-runner failure, not a Python test result. Billing/admission cause remains unverified.
+- Historical evidence from this public repository shows that its hosted runners have successfully allocated while private-repository Actions runs elsewhere were blocked. Added an opt-in manual validation path to the existing CI workflow rather than duplicating the regular CI workflow.
+- The fallback checks out the private MoonHues repository at an explicit branch/SHA using `MOONHUES_READ_TOKEN`, runs its standard-library unit suite and synthetic queue dry-run, and writes only pass/fail summaries to this public workflow log. Detailed output is redirected to runner-local temporary files and is not uploaded.
+- Required owner action: add a fine-grained PAT as Actions secret `MOONHUES_READ_TOKEN` in this repository, scoped to `HelaFaye/MoonHues-Palette` with **Contents: read** only; then manually run **Actions → CI → Run workflow**, leaving `moonhues_ref` at the PR #11 head SHA or entering a newer exact SHA.
+- No private code, source artwork, image inventory, credentials, or generated artifacts are committed to this public repository. No validation result is claimed until the fallback job actually runs.
