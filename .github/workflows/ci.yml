@@ -8,7 +8,7 @@ on:
         description: "Exact MoonHues-Palette branch or commit to validate (defaults to the current PR #11 head)"
         required: false
         type: string
-        default: "5b4eae80c2b49c335fa0714e9bca1c60ab686168"
+        default: "76c256a4f59a335f7b2a829fbaf9f07ba214432d"
 permissions:
   contents: read
 jobs:
